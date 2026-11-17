@@ -1,15 +1,18 @@
 package dev.kostya.ticketplatform.infrastructure.mapper;
 
 import dev.kostya.ticketplatform.common.mapper.CentralMapperConfig;
+import dev.kostya.ticketplatform.infrastructure.dto.base.SeatKey;
 import dev.kostya.ticketplatform.infrastructure.dto.request.HallCreateRequest;
 import dev.kostya.ticketplatform.infrastructure.dto.request.HallUpdateRequest;
 import dev.kostya.ticketplatform.infrastructure.dto.response.HallDetailsResponse;
 import dev.kostya.ticketplatform.infrastructure.dto.response.HallWithChildrenResponse;
 import dev.kostya.ticketplatform.infrastructure.entity.Hall;
 import dev.kostya.ticketplatform.infrastructure.entity.Seat;
+import dev.kostya.ticketplatform.infrastructure.enums.SeatType;
 import org.mapstruct.*;
 
 import java.util.List;
+import java.util.Map;
 
 @Mapper(config = CentralMapperConfig.class)
 public interface HallMapper extends CentralMapperConfig {
@@ -22,13 +25,23 @@ public interface HallMapper extends CentralMapperConfig {
 
         int rows = request.seatMap().rowCount();
         int seatInRow = request.seatMap().seatCount();
+        Map<SeatKey, SeatType> seatTypes = request.seatMap().rowTypes() != null
+                ? request.seatMap().rowTypes()
+                : Map.of();
 
         for (int r = 1; r <= rows; r++) {
             for (int s = 1; s <= seatInRow; s++) {
                 Seat seat = new Seat();
-                seat.setRowNumber(r);
-                seat.setSeatNumber(s);
-                hall.addSeat(seat);
+                seat.setRowNumber( r );
+                seat.setSeatNumber( s );
+
+                SeatType seatType = seatTypes.getOrDefault(
+                        new SeatKey( r, s ),
+                        SeatType.STANDARD
+                );
+                seat.setSeatType( seatType );
+
+                hall.addSeat( seat );
             }
         }
     }
@@ -43,4 +56,21 @@ public interface HallMapper extends CentralMapperConfig {
     @Mapping(target = "venue.id", source = "venueId")
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void updateEntityFromDto(HallUpdateRequest request, @MappingTarget Hall hall);
+
+    @AfterMapping
+    default void updateSeatTypes(HallUpdateRequest request, @MappingTarget Hall hall) {
+        if (request.rowTypes() == null || request.rowTypes().isEmpty()) return;
+
+        for (Seat seat : hall.getSeats()) {
+            if (!seat.isDeleted() && request.rowTypes().containsKey(
+                    new SeatKey( seat.getRowNumber(), seat.getSeatNumber())
+            )) {
+                SeatType seatType = request.rowTypes().getOrDefault(
+                        new SeatKey( seat.getRowNumber(), seat.getSeatNumber() ),
+                        SeatType.STANDARD
+                );
+                seat.setSeatType( seatType );
+            }
+        }
+    }
 }

@@ -16,7 +16,9 @@ public interface HallRepository
         JpaSpecificationExecutor<Hall> {
 
     @Query("""
-        SELECT h.id, h.name, h.venue.id
+        SELECT h.id,
+                h.name,
+                h.venue.id
         FROM Hall h
         ORDER BY h.id
         """)

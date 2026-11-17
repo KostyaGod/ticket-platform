@@ -32,7 +32,7 @@ public class Hall extends SoftDeletableEntity implements IdentifiableAndNamed {
     @Column(nullable = false)
     private String name;
 
-    @OneToMany(mappedBy = "hall")
+    @OneToMany(mappedBy = "hall", cascade = {CascadeType.PERSIST, CascadeType.MERGE})
     private List<Seat> seats = new ArrayList<>();
 
     public Long getVenueId() {

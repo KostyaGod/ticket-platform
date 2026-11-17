@@ -3,6 +3,7 @@ package dev.kostya.ticketplatform.infrastructure.entity;
 import dev.kostya.ticketplatform.common.entity.SoftDeletableEntity;
 import dev.kostya.ticketplatform.common.entity.IdentifiableAndNamed;
 
+import dev.kostya.ticketplatform.infrastructure.enums.SeatType;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -42,6 +43,10 @@ public class Seat extends SoftDeletableEntity implements IdentifiableAndNamed {
 
     @Column(name = "seat_number", nullable = false)
     private int seatNumber;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "seat_type", nullable = false, length = 32)
+    private SeatType seatType = SeatType.STANDARD;
 
     public Long getHallId() {
         return hall.getId();

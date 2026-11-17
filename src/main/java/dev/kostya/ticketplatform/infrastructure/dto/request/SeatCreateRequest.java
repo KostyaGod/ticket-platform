@@ -1,5 +1,6 @@
 package dev.kostya.ticketplatform.infrastructure.dto.request;
 
+import dev.kostya.ticketplatform.infrastructure.enums.SeatType;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -15,6 +16,8 @@ public record SeatCreateRequest(
 
         @NotNull(message = "Seat number is required")
         @Positive(message = "Seat number must be positive")
-        Integer seatNumber
+        Integer seatNumber,
+
+        SeatType seatType
 ) {
 }

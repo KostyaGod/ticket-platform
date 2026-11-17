@@ -15,6 +15,7 @@ public interface SeatRepository
         SELECT s.id,
                 s.rowNumber,
                 s.seatNumber,
+                s.seatType,
                 s.hall.id
         FROM Seat s
         ORDER BY s.id

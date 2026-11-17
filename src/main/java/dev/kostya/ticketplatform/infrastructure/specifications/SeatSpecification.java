@@ -29,6 +29,7 @@ public final class SeatSpecification {
                 equalTo( "hall.id", filter.hallId() ),
                 equalTo( "rowNumber", filter.rowNumber() ),
                 equalTo( "seatNumber", filter.seatNumber() ),
+                equalTo( "seatType", filter.seatType() ),
                 filterByMetadata( filter.metadataFilter() )
         );
     }
