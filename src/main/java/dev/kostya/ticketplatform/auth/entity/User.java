@@ -11,7 +11,6 @@ import java.util.UUID;
 
 @Getter @Setter
 @NoArgsConstructor
-@SuperBuilder
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 @Entity
 @Table(name = "users")
@@ -39,9 +38,9 @@ public class User extends SoftDeletableEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 80)
-    private Role role;
+    private Role role = Role.ROLE_CLIENT;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "user_status", nullable = false, length = 80)
-    private UserStatus userStatus;
+    private UserStatus userStatus = UserStatus.ACTIVE;
 }

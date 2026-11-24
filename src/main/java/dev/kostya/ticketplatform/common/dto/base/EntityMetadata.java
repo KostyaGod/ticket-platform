@@ -8,6 +8,7 @@ import java.util.UUID;
 
 public record EntityMetadata<T extends SoftDeletableEntity>(
         Instant createdAt,
+        Instant updatedAt,
         Instant deletedAt,
         UUID deleteOperation,
         EntityStatus status
@@ -15,6 +16,7 @@ public record EntityMetadata<T extends SoftDeletableEntity>(
     public EntityMetadata(T entity) {
         this(
                 entity.getCreatedAt(),
+                entity.getUpdatedAt(),
                 entity.getDeletedAt(),
                 entity.getDeletionOperationId(),
                 entity.getStatus()

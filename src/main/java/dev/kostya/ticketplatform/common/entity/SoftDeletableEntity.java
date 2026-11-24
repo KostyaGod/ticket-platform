@@ -1,7 +1,7 @@
 package dev.kostya.ticketplatform.common.entity;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.MappedSuperclass;
+import dev.kostya.ticketplatform.common.enums.EntityStatus;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -26,8 +26,11 @@ import java.util.UUID;
 @Setter
 @MappedSuperclass
 @NoArgsConstructor
-@SuperBuilder
 public abstract class SoftDeletableEntity extends BaseAuditEntity {
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 50)
+    protected EntityStatus status = EntityStatus.ACTIVE;
 
     @Column(name = "deleted_at")
     protected Instant deletedAt;
@@ -75,5 +78,12 @@ public abstract class SoftDeletableEntity extends BaseAuditEntity {
         this.deletedAt = null;
         this.deletionOperationId = null;
         return operationId;
+    }
+
+    @PrePersist
+    protected void onSoftDeletableCreate() {
+        if (this.status == null) {
+            this.status = EntityStatus.ACTIVE;
+        }
     }
 }

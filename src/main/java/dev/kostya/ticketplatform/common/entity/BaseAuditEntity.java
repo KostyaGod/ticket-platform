@@ -1,10 +1,6 @@
 package dev.kostya.ticketplatform.common.entity;
 
-import dev.kostya.ticketplatform.common.enums.EntityStatus;
-import jakarta.persistence.Column;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.MappedSuperclass;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -19,10 +15,24 @@ import java.time.Instant;
 @SuperBuilder
 public abstract class BaseAuditEntity {
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 50)
-    protected EntityStatus status;
+    @Column(name = "created_at", nullable = false, updatable = false)
+    protected Instant createdAt = Instant.now();
 
-    @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
-    protected Instant createdAt;
+    @Column(name = "updated_at", nullable = false)
+    protected Instant updatedAt = Instant.now();
+
+    @PrePersist
+    protected final void onBaseCreate() {
+        if (this.createdAt == null) {
+            this.createdAt = Instant.now();
+        }
+        if (this.updatedAt == null) {
+            this.updatedAt = Instant.now();
+        }
+    }
+
+    @PreUpdate
+    protected final void onBaseUpdate() {
+        this.updatedAt = Instant.now();
+    }
 }
