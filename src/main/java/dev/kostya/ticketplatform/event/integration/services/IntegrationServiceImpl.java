@@ -1,6 +1,8 @@
-package dev.kostya.ticketplatform.event.sync;
+package dev.kostya.ticketplatform.event.integration.services;
 
 import dev.kostya.ticketplatform.common.dto.base.PageModel;
+import dev.kostya.ticketplatform.event.integration.InfrastructureDataProvider;
+import dev.kostya.ticketplatform.event.repositories.EventSessionRepository;
 import dev.kostya.ticketplatform.event.services.InfrastructureSnapshotService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -12,12 +14,14 @@ import java.util.function.Consumer;
 
 @Service
 @RequiredArgsConstructor
-public class InfrastructureSyncService {
+public class IntegrationServiceImpl implements IntegrationService {
     private static final int BATCH_SIZE = 500;
 
     private final InfrastructureSnapshotService infrastructureService;
     private final InfrastructureDataProvider dataProvider;
+    private final EventSessionRepository sessionRepository;
 
+    @Override
     @Transactional
     public void synchronize() {
         synchronizeCities();
@@ -25,6 +29,7 @@ public class InfrastructureSyncService {
         synchronizeHalls();
     }
 
+    @Override
     public void synchronizeCities() {
         processPages(
                 dataProvider::getCities,
@@ -32,6 +37,7 @@ public class InfrastructureSyncService {
         );
     }
 
+    @Override
     public void synchronizeVenues() {
         processPages(
                 dataProvider::getVenues,
@@ -39,6 +45,7 @@ public class InfrastructureSyncService {
         );
     }
 
+    @Override
     public void synchronizeHalls() {
         processPages(
                 dataProvider::getHalls,

@@ -1,9 +1,9 @@
-package dev.kostya.ticketplatform.event.sync;
+package dev.kostya.ticketplatform.event.integration;
 
 import dev.kostya.ticketplatform.common.dto.base.PageModel;
-import dev.kostya.ticketplatform.event.sync.dto.CitySnapshotDto;
-import dev.kostya.ticketplatform.event.sync.dto.HallSnapshotDto;
-import dev.kostya.ticketplatform.event.sync.dto.VenueSnapshotDto;
+import dev.kostya.ticketplatform.event.integration.dto.CitySnapshotDto;
+import dev.kostya.ticketplatform.event.integration.dto.HallSnapshotDto;
+import dev.kostya.ticketplatform.event.integration.dto.VenueSnapshotDto;
 
 public interface InfrastructureDataProvider {
     PageModel<CitySnapshotDto> getCities(int page, int size);

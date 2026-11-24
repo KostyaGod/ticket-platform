@@ -3,9 +3,9 @@ package dev.kostya.ticketplatform.event.services;
 import dev.kostya.ticketplatform.event.entity.CitySnapshot;
 import dev.kostya.ticketplatform.event.entity.HallSnapshot;
 import dev.kostya.ticketplatform.event.entity.VenueSnapshot;
-import dev.kostya.ticketplatform.event.sync.dto.CitySnapshotDto;
-import dev.kostya.ticketplatform.event.sync.dto.HallSnapshotDto;
-import dev.kostya.ticketplatform.event.sync.dto.VenueSnapshotDto;
+import dev.kostya.ticketplatform.event.integration.dto.CitySnapshotDto;
+import dev.kostya.ticketplatform.event.integration.dto.HallSnapshotDto;
+import dev.kostya.ticketplatform.event.integration.dto.VenueSnapshotDto;
 
 import java.util.List;
 import java.util.UUID;

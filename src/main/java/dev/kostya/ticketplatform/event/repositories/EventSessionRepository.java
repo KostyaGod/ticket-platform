@@ -8,6 +8,7 @@ import dev.kostya.ticketplatform.event.dto.response.SessionShortResponse;
 import dev.kostya.ticketplatform.event.entity.*;
 import dev.kostya.ticketplatform.common.enums.EntityStatus;
 import dev.kostya.ticketplatform.event.enums.EventSessionStatus;
+import dev.kostya.ticketplatform.event.integration.dto.EventSessionSyncDto;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -17,7 +18,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface EventSessionRepository
@@ -70,6 +73,7 @@ public interface EventSessionRepository
         Instant getEndAt();
 
         Instant getCreatedAt();
+        Instant getUpdatedAt();
         Instant getDeletedAt();
         UUID getDeletionOperationId();
         EntityStatus getStatus();
@@ -96,6 +100,7 @@ public interface EventSessionRepository
                 p.getEndAt(),
                 new EntityMetadata<>(
                         p.getCreatedAt(),
+                        p.getUpdatedAt(),
                         p.getDeletedAt(),
                         p.getDeletionOperationId(),
                         p.getStatus()
@@ -115,5 +120,49 @@ public interface EventSessionRepository
             @Param("eventId") Long eventId,
             @Param("from") Instant from,
             @Param("to") Instant to
+    );
+
+    @Query("""
+        SELECT new dev.kostya.ticketplatform.event.integration.dto.EventSessionSyncDto(
+                s.id,
+                h.id,
+                e.name,
+                v.name,
+                h.name,
+                s.eventStatus,
+                s.salesStartAt,
+                s.salesEndAt,
+                s.startAt
+        )
+        FROM EventSession s
+        JOIN s.event e
+        JOIN s.venue v
+        JOIN s.hall h
+        WHERE s.id = :id AND s.deletedAt IS NULL
+        """)
+    Optional<EventSessionSyncDto> findActiveWithDetailsById(
+            @Param("id") Long id
+    );
+
+    @Query("""
+        SELECT new dev.kostya.ticketplatform.event.integration.dto.EventSessionSyncDto(
+                s.id,
+                h.id,
+                e.name,
+                v.name,
+                h.name,
+                s.eventStatus,
+                s.salesStartAt,
+                s.salesEndAt,
+                s.startAt
+        )
+        FROM EventSession s
+        JOIN s.event e
+        JOIN s.venue v
+        JOIN s.hall h
+        WHERE s.id IN :ids AND s.deletedAt IS NULL
+        """)
+    List<EventSessionSyncDto> findAllActiveWithDetailsByIdIn(
+            @Param("ids") Collection<Long> ids
     );
 }
