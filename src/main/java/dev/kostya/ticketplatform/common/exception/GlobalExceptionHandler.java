@@ -3,6 +3,9 @@ package dev.kostya.ticketplatform.common.exception;
 import dev.kostya.ticketplatform.common.dto.response.ErrorResponse;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -79,15 +82,32 @@ public class GlobalExceptionHandler {
         );
     }
 
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
     public ErrorResponse handleMessageNotReadable(
-            org.springframework.http.converter.HttpMessageNotReadableException ex
+            ObjectOptimisticLockingFailureException ex
+    ) {
+        return buildResponse(
+                HttpStatus.CONFLICT,
+                "Malformed JSON request or invalid field value"
+        );
+    }
+
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ErrorResponse handleMessageNotReadable(
+            HttpMessageNotReadableException ex
     ) {
         return buildResponse(
                 HttpStatus.BAD_REQUEST,
                 "Malformed JSON request or invalid field value"
         );
+    }
+
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    @ExceptionHandler(AuthorizationDeniedException.class)
+    public ErrorResponse handleForbidden(AuthorizationDeniedException ex) {
+        return buildResponse(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
