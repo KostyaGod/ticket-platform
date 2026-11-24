@@ -14,12 +14,14 @@ import java.util.List;
 public interface CityMapper extends CentralMapperConfig {
     City toEntity(CityCreateRequest request);
 
-    CityDetailsResponse toDetailsResponse(City city);
+    @Mapping(target = "metadata", source = "entity")
+    CityDetailsResponse toDetailsResponse(City entity);
 
-    List<CityDetailsResponse> toDetailsResponseList(List<City> cityList);
+    List<CityDetailsResponse> toDetailsResponseList(List<City> entityList);
 
     @Mapping(target = "children", source = "venues")
-    CityWithChildrenResponse toWithChildrenResponse(City city);
+    @Mapping(target = "metadata", source = "entity")
+    CityWithChildrenResponse toWithChildrenResponse(City entity);
 
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void updateEntityFromDto(CityUpdateRequest request, @MappingTarget City entity);

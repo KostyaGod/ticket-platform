@@ -18,9 +18,10 @@ public interface SessionMapper {
     @Mapping(target = "endAt", source = "sessionTimeRange.to")
     EventSession toEntity(SessionCreateRequest request);
 
-    SessionDetailsResponse toDetailsResponse(EventSession session);
+    @Mapping(target = "metadata", source = "entity")
+    SessionDetailsResponse toDetailsResponse(EventSession entity);
 
-    SessionShortResponse toShortResponse(EventSession session);
+    SessionShortResponse toShortResponse(EventSession entity);
 
     @Mapping(target = "event.id", source = "eventId")
     @Mapping(target = "salesStartAt", source = "salesTimeRange.from")

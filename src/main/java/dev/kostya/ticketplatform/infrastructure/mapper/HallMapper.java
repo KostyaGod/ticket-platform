@@ -46,16 +46,18 @@ public interface HallMapper extends CentralMapperConfig {
         }
     }
 
-    HallDetailsResponse toDetailsResponse(Hall hall);
+    @Mapping(target = "metadata", source = "entity")
+    HallDetailsResponse toDetailsResponse(Hall entity);
 
-    List<HallDetailsResponse> toDetailsResponseList(List<Hall> hallList);
+    List<HallDetailsResponse> toDetailsResponseList(List<Hall> entityList);
 
     @Mapping(target = "children", source = "seats")
-    HallWithChildrenResponse toWithChildrenResponse(Hall hall);
+    @Mapping(target = "metadata", source = "entity")
+    HallWithChildrenResponse toWithChildrenResponse(Hall entity);
 
     @Mapping(target = "venue.id", source = "venueId")
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
-    void updateEntityFromDto(HallUpdateRequest request, @MappingTarget Hall hall);
+    void updateEntityFromDto(HallUpdateRequest request, @MappingTarget Hall entity);
 
     @AfterMapping
     default void updateSeatTypes(HallUpdateRequest request, @MappingTarget Hall hall) {

@@ -15,9 +15,10 @@ public interface SeatMapper extends CentralMapperConfig {
     @Mapping(target = "seatType", source = "seatType", defaultValue = "STANDARD")
     Seat toEntity(SeatCreateRequest seat);
 
-    SeatDetailsResponse toDetailsResponse(Seat seat);
+    @Mapping(target = "metadata", source = "entity")
+    SeatDetailsResponse toDetailsResponse(Seat entity);
 
-    EntityReference<Seat> toReference(Seat seat);
+    EntityReference<Seat> toReference(Seat entity);
 
     @Mapping(target = "hall.id", source = "hallId")
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)

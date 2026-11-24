@@ -18,6 +18,7 @@ public interface UserMapper {
 
     UserPrincipal toPrincipal(User user);
 
+    @Mapping(target = "metadata", source = "entity")
     UserResponse toResponse(User entity);
 
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)

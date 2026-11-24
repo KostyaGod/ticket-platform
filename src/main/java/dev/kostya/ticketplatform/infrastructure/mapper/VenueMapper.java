@@ -15,12 +15,14 @@ public interface VenueMapper extends CentralMapperConfig {
     @Mapping(target = "city.id", source = "cityId")
     Venue toEntity(VenueCreateRequest request);
 
-    VenueDetailsResponse toDetailsResponse(Venue venue);
+    @Mapping(target = "metadata", source = "entity")
+    VenueDetailsResponse toDetailsResponse(Venue entity);
 
-    List<VenueDetailsResponse> toDetailsResponseList(List<Venue> venues);
+    List<VenueDetailsResponse> toDetailsResponseList(List<Venue> entityList);
 
     @Mapping(target = "children", source = "halls")
-    VenueWithChildrenResponse toWithChildrenResponse(Venue venue);
+    @Mapping(target = "metadata", source = "entity")
+    VenueWithChildrenResponse toWithChildrenResponse(Venue entity);
 
     @Mapping(target = "city.id", source = "cityId")
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
