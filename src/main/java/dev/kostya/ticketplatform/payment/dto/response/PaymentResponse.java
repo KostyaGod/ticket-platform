@@ -1,6 +1,5 @@
 package dev.kostya.ticketplatform.payment.dto.response;
 
-import dev.kostya.ticketplatform.common.dto.base.EntityMetadata;
 import dev.kostya.ticketplatform.payment.entity.Payment;
 import dev.kostya.ticketplatform.payment.enums.PaymentMethod;
 import dev.kostya.ticketplatform.payment.enums.PaymentStatus;
@@ -16,8 +15,8 @@ public record PaymentResponse(
         PaymentStatus paymentStatus,
         String externalTransactionId,
         String failureReason,
-        Instant updateAt,
-        EntityMetadata<Payment> metadata
+        Instant createdAt,
+        Instant updateAt
 ) {
     public PaymentResponse(Payment payment) {
         this(
@@ -28,8 +27,8 @@ public record PaymentResponse(
                 payment.getPaymentStatus(),
                 payment.getExternalTransactionId(),
                 payment.getFailureReason(),
-                payment.getUpdatedAt(),
-                new EntityMetadata<>(payment)
+                payment.getCreatedAt(),
+                payment.getUpdatedAt()
         );
     }
 }

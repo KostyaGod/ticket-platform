@@ -1,11 +1,10 @@
 package dev.kostya.ticketplatform.payment.entity;
 
-import dev.kostya.ticketplatform.common.entity.SoftDeletableEntity;
+import dev.kostya.ticketplatform.common.entity.BaseAuditEntity;
 import dev.kostya.ticketplatform.common.enums.EntityStatus;
 import dev.kostya.ticketplatform.payment.enums.PaymentMethod;
 import dev.kostya.ticketplatform.payment.enums.PaymentStatus;
 import jakarta.persistence.*;
-import lombok.Generated;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -17,14 +16,14 @@ import java.time.Instant;
 @Table(name = "payments")
 @Getter @Setter
 @NoArgsConstructor
-public class Payment extends SoftDeletableEntity {
+public class Payment extends BaseAuditEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "payment_seq")
     @SequenceGenerator(
             name = "payment_seq",
             sequenceName = "payment_seq",
-            allocationSize = 1
+            allocationSize = 50
     )
     private Long id;
 
@@ -47,21 +46,4 @@ public class Payment extends SoftDeletableEntity {
 
     @Column(name = "failure_reason", length = 255)
     private String failureReason;
-
-    @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt;
-
-    @PrePersist
-    protected void onCreate() {
-        if (this.status == null) {
-            this.status = EntityStatus.ACTIVE;
-        }
-
-        this.updatedAt = Instant.now();
-    }
-
-    @PreUpdate
-    protected void onUpdate() {
-        this.updatedAt = Instant.now();
-    }
 }
