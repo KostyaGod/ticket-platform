@@ -30,7 +30,7 @@ public class Seat extends SoftDeletableEntity implements IdentifiableAndNamed {
     @SequenceGenerator(
             name = "seat_seq",
             sequenceName = "seat_seq",
-            allocationSize = 1
+            allocationSize = 50
     )
     private Long id;
 
@@ -39,10 +39,10 @@ public class Seat extends SoftDeletableEntity implements IdentifiableAndNamed {
     private Hall hall;
 
     @Column(name = "row_number", nullable = false)
-    private int rowNumber;
+    private Integer rowNumber;
 
     @Column(name = "seat_number", nullable = false)
-    private int seatNumber;
+    private Integer seatNumber;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "seat_type", nullable = false, length = 32)

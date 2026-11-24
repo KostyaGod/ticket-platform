@@ -8,10 +8,10 @@ import java.util.Map;
 
 public record SeatMapCreateRequest(
         @Positive(message = "Row count must be positive")
-        int rowCount,
+        Integer rowCount,
 
         @Positive(message = "Seat count must be positive")
-        int seatCount,
+        Integer seatCount,
 
         Map<SeatKey, SeatType> rowTypes
 ) {
