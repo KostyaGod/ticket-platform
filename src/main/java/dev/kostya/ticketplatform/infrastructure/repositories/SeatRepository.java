@@ -1,24 +1,30 @@
 package dev.kostya.ticketplatform.infrastructure.repositories;
 
 import dev.kostya.ticketplatform.infrastructure.entity.Seat;
-import dev.kostya.ticketplatform.infrastructure.sync.dto.SeatSyncDto;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import dev.kostya.ticketplatform.infrastructure.integration.dto.SeatSyncDto;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
 
 public interface SeatRepository
         extends JpaRepository<Seat,Long>,
         JpaSpecificationExecutor<Seat> {
+
     @Query("""
-        SELECT s.id,
-                s.rowNumber,
-                s.seatNumber,
-                s.seatType,
-                s.hall.id
+        SELECT new dev.kostya.ticketplatform.infrastructure.integration.dto.SeatSyncDto(
+               s.id,
+               s.rowNumber,
+               s.seatNumber,
+               s.seatType
+        )
         FROM Seat s
-        ORDER BY s.id
+        WHERE s.hall.id = :hallId AND s.deletedAt IS NULL
+        ORDER BY s.rowNumber ASC, s.seatNumber ASC
         """)
-    Page<SeatSyncDto> findAllForSync(Pageable pageable);
+    List<SeatSyncDto> findAllActiveByHallIdForIntegration(
+            @Param("hallId")Long hallId
+    );
 }

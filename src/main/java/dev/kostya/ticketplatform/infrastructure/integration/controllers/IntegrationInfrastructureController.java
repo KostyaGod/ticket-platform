@@ -1,11 +1,11 @@
-package dev.kostya.ticketplatform.infrastructure.sync.controller;
+package dev.kostya.ticketplatform.infrastructure.integration.controllers;
 
 import dev.kostya.ticketplatform.common.dto.base.PageModel;
-import dev.kostya.ticketplatform.infrastructure.sync.dto.SeatSyncDto;
-import dev.kostya.ticketplatform.infrastructure.sync.service.SyncService;
-import dev.kostya.ticketplatform.infrastructure.sync.dto.CitySyncDto;
-import dev.kostya.ticketplatform.infrastructure.sync.dto.HallSyncDto;
-import dev.kostya.ticketplatform.infrastructure.sync.dto.VenueSyncDto;
+import dev.kostya.ticketplatform.infrastructure.integration.dto.SeatSyncDto;
+import dev.kostya.ticketplatform.infrastructure.integration.services.SyncService;
+import dev.kostya.ticketplatform.infrastructure.integration.dto.CitySyncDto;
+import dev.kostya.ticketplatform.infrastructure.integration.dto.HallSyncDto;
+import dev.kostya.ticketplatform.infrastructure.integration.dto.VenueSyncDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -13,14 +13,17 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @Tag(name = "Внутренняя синхронизация (Sync API)", description = "Эндпоинты для выгрузки данных инфраструктуры смежными микросервисами платформы")
 @RestController
-@RequestMapping("/internal/sync")
+@RequestMapping("/internal/infrastructure/sync")
 @RequiredArgsConstructor
-public class IntegrationController {
+public class IntegrationInfrastructureController {
     private final SyncService syncService;
 
     @Operation(
@@ -66,8 +69,10 @@ public class IntegrationController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Данные синхронизации мест получены")
     })
-    @GetMapping("/seats")
-    public PageModel<SeatSyncDto> getSeats(Pageable pageable) {
-        return syncService.getSeats(pageable);
+    @GetMapping("/seats/{hallId}")
+    public List<SeatSyncDto> getSeats(
+            @PathVariable Long hallId
+    ) {
+        return syncService.getSeats( hallId );
     }
 }

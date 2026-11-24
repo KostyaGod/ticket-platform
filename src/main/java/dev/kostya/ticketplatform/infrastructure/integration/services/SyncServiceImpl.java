@@ -1,18 +1,20 @@
-package dev.kostya.ticketplatform.infrastructure.sync.service;
+package dev.kostya.ticketplatform.infrastructure.integration.services;
 
 import dev.kostya.ticketplatform.common.dto.base.PageModel;
 import dev.kostya.ticketplatform.infrastructure.repositories.CityRepository;
 import dev.kostya.ticketplatform.infrastructure.repositories.HallRepository;
 import dev.kostya.ticketplatform.infrastructure.repositories.SeatRepository;
 import dev.kostya.ticketplatform.infrastructure.repositories.VenueRepository;
-import dev.kostya.ticketplatform.infrastructure.sync.dto.CitySyncDto;
-import dev.kostya.ticketplatform.infrastructure.sync.dto.HallSyncDto;
-import dev.kostya.ticketplatform.infrastructure.sync.dto.SeatSyncDto;
-import dev.kostya.ticketplatform.infrastructure.sync.dto.VenueSyncDto;
+import dev.kostya.ticketplatform.infrastructure.integration.dto.CitySyncDto;
+import dev.kostya.ticketplatform.infrastructure.integration.dto.HallSyncDto;
+import dev.kostya.ticketplatform.infrastructure.integration.dto.SeatSyncDto;
+import dev.kostya.ticketplatform.infrastructure.integration.dto.VenueSyncDto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -44,9 +46,7 @@ public class SyncServiceImpl implements SyncService {
     }
 
     @Override
-    public PageModel<SeatSyncDto> getSeats(Pageable pageable) {
-        Page<SeatSyncDto> page = seatRepository.findAllForSync( pageable );
-
-        return new PageModel<>( page );
+    public List<SeatSyncDto> getSeats(Long hallId) {
+        return seatRepository.findAllActiveByHallIdForIntegration( hallId );
     }
 }

@@ -2,7 +2,7 @@ package dev.kostya.ticketplatform.infrastructure.repositories;
 
 import dev.kostya.ticketplatform.common.dto.base.EntityReference;
 import dev.kostya.ticketplatform.infrastructure.entity.Venue;
-import dev.kostya.ticketplatform.infrastructure.sync.dto.VenueSyncDto;
+import dev.kostya.ticketplatform.infrastructure.integration.dto.VenueSyncDto;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
