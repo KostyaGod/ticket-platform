@@ -84,7 +84,7 @@ public class GlobalExceptionHandler {
 
     @ResponseStatus(HttpStatus.CONFLICT)
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
-    public ErrorResponse handleMessageNotReadable(
+    public ErrorResponse handleOptimisticLockingFailure(
             ObjectOptimisticLockingFailureException ex
     ) {
         return buildResponse(
