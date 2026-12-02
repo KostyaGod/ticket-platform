@@ -28,6 +28,8 @@ public interface EventMapper extends CentralMapperConfig {
 
     Event toEntity(IdentifiableAndNamed dto);
 
+    @Mapping(source = "title", target = "name")
+    @Mapping(source = "catalog", target = "category")
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void updateEntityFromDto(EventUpdateRequest request, @MappingTarget Event entity);
 }

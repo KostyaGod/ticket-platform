@@ -39,7 +39,7 @@ public class EventCatalogRepositoryImpl implements EventCatalogRepository {
             FROM event_sessions AS es
             WHERE es.event_id = e.id
               AND es.city_id = :cityId
-              AND es.status = 'SCHEDULED'
+              AND es.event_status = 'SCHEDULED'
               AND es.start_at > now()
               AND es.deleted_at IS NULL
             ORDER BY es.start_at
@@ -104,7 +104,7 @@ public class EventCatalogRepositoryImpl implements EventCatalogRepository {
               FROM event_sessions AS es
               WHERE es.event_id = e.id
                 AND es.city_id = :cityId
-                AND es.status = 'SCHEDULED'
+                AND es.event_status = 'SCHEDULED'
                 AND es.start_at > now()
                 AND es.deleted_at IS NULL
           )
