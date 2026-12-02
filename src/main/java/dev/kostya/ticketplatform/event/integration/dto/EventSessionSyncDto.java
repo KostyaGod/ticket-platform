@@ -6,6 +6,7 @@ import java.time.Instant;
 
 public record EventSessionSyncDto(
         Long sessionId,
+        Long venueId,
         Long hallId,
         String eventName,
         String venueName,
@@ -17,6 +18,7 @@ public record EventSessionSyncDto(
 ) {
     public EventSessionSyncDto(
             Long sessionId,
+            Long venueId,
             Long hallId,
             String eventName,
             String venueName,
@@ -28,6 +30,7 @@ public record EventSessionSyncDto(
     ) {
         this(
                 sessionId,
+                venueId,
                 hallId,
                 eventName,
                 venueName,

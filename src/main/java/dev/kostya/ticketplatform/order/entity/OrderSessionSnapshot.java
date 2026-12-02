@@ -1,5 +1,7 @@
 package dev.kostya.ticketplatform.order.entity;
 
+import dev.kostya.ticketplatform.common.entity.AbstractSyncEntity;
+import dev.kostya.ticketplatform.common.events.session.EventSessionUpdatedEvent;
 import dev.kostya.ticketplatform.order.integration.dto.SessionInfoDto;
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -13,11 +15,14 @@ import java.time.Instant;
 @Table(name = "order_session_snapshots")
 @Getter @Setter
 @NoArgsConstructor
-public class OrderSessionSnapshot implements Persistable<Long> {
+public class OrderSessionSnapshot extends AbstractSyncEntity implements Persistable<Long> {
 
     @Id
     @Column(name = "session_id")
     private Long id;
+
+    @Column(name = "venue_id", nullable = false)
+    private Long venueId;
 
     @Column(name = "event_name", nullable = false)
     private String eventName;
@@ -46,6 +51,7 @@ public class OrderSessionSnapshot implements Persistable<Long> {
     public static OrderSessionSnapshot from(SessionInfoDto dto) {
         OrderSessionSnapshot snapshot = new OrderSessionSnapshot();
         snapshot.setId( dto.sessionId() );
+        snapshot.setVenueId( dto.venueId() );
         snapshot.setEventName( dto.eventName() );
         snapshot.setVenueName( dto.venueName() );
         snapshot.setHallName( dto.hallName() );
@@ -53,7 +59,20 @@ public class OrderSessionSnapshot implements Persistable<Long> {
         snapshot.setSalesStartAt( dto.salesStartAt() );
         snapshot.setSalesEndAt( dto.salesEndAt() );
         snapshot.setStartAt( dto.startAt() );
+        snapshot.setSyncedAt( Instant.now() );
         return snapshot;
+    }
+
+    public void applyUpdate(EventSessionUpdatedEvent event) {
+        this.venueId = event.venueId();
+        this.eventName = event.eventName();
+        this.venueName = event.venueName();
+        this.hallName = event.hallName();
+        this.scheduled = event.scheduled();
+        this.salesStartAt = event.salesStartAt();
+        this.salesEndAt = event.salesEndAt();
+        this.startAt = event.startAt();
+        this.syncedAt = event.occurredAt();
     }
 
     public boolean isSalesOpen(Instant now) {

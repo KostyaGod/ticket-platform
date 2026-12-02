@@ -1,6 +1,8 @@
 package dev.kostya.ticketplatform.event.services;
 
 import dev.kostya.ticketplatform.common.dto.base.EntityReference;
+import dev.kostya.ticketplatform.common.events.session.EventSessionUpdatedEvent;
+import dev.kostya.ticketplatform.common.exception.ConflictException;
 import dev.kostya.ticketplatform.common.exception.EntityNotDeletedException;
 import dev.kostya.ticketplatform.event.dto.request.EventCatalogFilter;
 import dev.kostya.ticketplatform.event.dto.request.EventCreateRequest;
@@ -12,9 +14,13 @@ import dev.kostya.ticketplatform.event.dto.response.EventDetailsResponse;
 import dev.kostya.ticketplatform.event.entity.Event;
 import dev.kostya.ticketplatform.common.enums.DeletedViewFilter;
 import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
+import dev.kostya.ticketplatform.event.entity.EventSession;
+import dev.kostya.ticketplatform.event.enums.EventSessionStatus;
+import dev.kostya.ticketplatform.event.events.EventSessionEventPublisher;
 import dev.kostya.ticketplatform.event.mapper.EventMapper;
 import dev.kostya.ticketplatform.event.repositories.EventCatalogRepository;
 import dev.kostya.ticketplatform.event.repositories.EventRepository;
+import dev.kostya.ticketplatform.event.repositories.EventSessionRepository;
 import dev.kostya.ticketplatform.event.specifications.EventSpecification;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -23,6 +29,8 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -30,6 +38,8 @@ import java.util.UUID;
 public class EventServiceImpl implements EventService {
     private final EventRepository eventRepository;
     private final EventCatalogRepository catalogRepository;
+    private final EventSessionRepository sessionRepository;
+    private final EventSessionEventPublisher sessionEventPublisher;
     private final EventMapper eventMapper;
 
     @Override
@@ -93,6 +103,7 @@ public class EventServiceImpl implements EventService {
         );
     }
 
+    @Transactional
     @Override
     public EventDetailsResponse create(EventCreateRequest request) {
         Event event = eventRepository.save( eventMapper.toEntity( request ) );
@@ -105,22 +116,41 @@ public class EventServiceImpl implements EventService {
         Event event = eventRepository.findById( id )
                 .orElseThrow( () -> new EntityNotFoundException( "Event", id ) );
 
+        String oldName = event.getName();
         eventMapper.updateEntityFromDto( request, event );
+
+        if (!Objects.equals(oldName, event.getName())) {
+            sessionRepository.findAllActiveByEventIdWithDetails( id )
+                    .forEach( this::publishSessionEvent );
+        }
 
         return eventMapper.toDetailsResponse( event );
     }
 
+    @Transactional
     @Override
     public void delete(Long id, boolean cascade) {
         Event event = eventRepository.findById( id )
                 .orElseThrow( () -> new EntityNotFoundException( "Event", id ) );
 
-        UUID operatorId = UUID.randomUUID();
-        event.markDeleted( operatorId );
+        if (event.isDeleted()) {
+            return;
+        }
+
+        if (!cascade
+                && sessionRepository.existsByEventIdAndDeletedAtIsNull( id )) {
+            throw new ConflictException("Event " + id + " has active sessions. Use cascade=true to delete.");
+        }
+
+        UUID operatorId = event.markDeleted();
 
         if (cascade) {
-            // Каскадный вызов микросервисов для удаления связанных сущностей
-            // В частности Scope Table
+            List<EventSession> activeSessions = sessionRepository
+                    .findAllActiveByEventIdWithDetails( id );
+            activeSessions.forEach( session -> {
+                session.markDeleted( operatorId );
+                publishSessionEvent( session, false );
+            });
         }
     }
 
@@ -136,11 +166,45 @@ public class EventServiceImpl implements EventService {
 
         UUID operationId = event.restore();
 
-        if (cascade) {
-            // Каскадный вызов микросервисов для восстановления связанных сущностей
-            // В частности Scope Table
+        if (cascade && operationId != null) {
+            List<EventSession> sessionsToRestore = sessionRepository
+                    .findAllByDeletionOperationIdWithDetails( operationId );
+
+            for (EventSession session : sessionsToRestore) {
+                if (session.getHall().isDeleted()
+                        || session.getVenue().isDeleted()
+                        || session.getCity().isDeleted()) {
+                    continue;
+                }
+
+                session.restore();
+                publishSessionEvent(session);
+            }
         }
 
         return eventMapper.toDetailsResponse( event );
+    }
+
+    private void publishSessionEvent(EventSession session) {
+        boolean scheduled = !session.isDeleted()
+                && session.getEventStatus() == EventSessionStatus.SCHEDULED;
+
+        publishSessionEvent( session, scheduled );
+    }
+
+    private void publishSessionEvent(EventSession session, boolean scheduled) {
+        sessionEventPublisher.publishSessionUpdated(
+                EventSessionUpdatedEvent.of(
+                        session.getId(),
+                        session.getVenue().getId(),
+                        session.getEvent().getName(),
+                        session.getVenue().getName(),
+                        session.getHall().getName(),
+                        scheduled,
+                        session.getSalesStartAt(),
+                        session.getSalesEndAt(),
+                        session.getStartAt()
+                )
+        );
     }
 }

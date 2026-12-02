@@ -42,6 +42,7 @@ public class LocalSessionDataProvider implements SessionDataProvider {
     private SessionInfoDto toDto(EventSessionSyncDto syncDto) {
         return new SessionInfoDto(
                 syncDto.sessionId(),
+                syncDto.venueId(),
                 syncDto.hallId(),
                 syncDto.eventName(),
                 syncDto.venueName(),

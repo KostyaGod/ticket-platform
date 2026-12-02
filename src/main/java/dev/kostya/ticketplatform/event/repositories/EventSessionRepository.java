@@ -108,6 +108,8 @@ public interface EventSessionRepository
         ));
     }
 
+    boolean existsByEventIdAndDeletedAtIsNull(Long eventId);
+
     @Query("""
         SELECT s.startAt
         FROM EventSession s
@@ -125,6 +127,7 @@ public interface EventSessionRepository
     @Query("""
         SELECT new dev.kostya.ticketplatform.event.integration.dto.EventSessionSyncDto(
                 s.id,
+                v.id,
                 h.id,
                 e.name,
                 v.name,
@@ -147,6 +150,7 @@ public interface EventSessionRepository
     @Query("""
         SELECT new dev.kostya.ticketplatform.event.integration.dto.EventSessionSyncDto(
                 s.id,
+                v.id,
                 h.id,
                 e.name,
                 v.name,
@@ -164,5 +168,63 @@ public interface EventSessionRepository
         """)
     List<EventSessionSyncDto> findAllActiveWithDetailsByIdIn(
             @Param("ids") Collection<Long> ids
+    );
+
+    @Query("""
+    SELECT s FROM EventSession s
+    JOIN FETCH s.event
+    JOIN FETCH s.venue
+    JOIN FETCH s.hall
+    WHERE s.deletedAt IS NULL AND s.city.id = :cityId
+    """)
+    List<EventSession> findAllActiveByCityIdWithDetails(@Param("cityId") Long cityId);
+
+    @Query("""
+    SELECT s FROM EventSession s
+    JOIN FETCH s.event
+    JOIN FETCH s.venue
+    JOIN FETCH s.hall
+    WHERE s.deletedAt IS NULL AND s.venue.id = :venueId
+    """)
+    List<EventSession> findAllActiveByVenueIdWithDetails(@Param("venueId") Long venueId);
+
+
+    @Query("""
+    SELECT s FROM EventSession s
+    JOIN FETCH s.event
+    JOIN FETCH s.venue
+    JOIN FETCH s.hall
+    WHERE s.deletedAt IS NULL AND s.event.id = :eventId
+    """)
+    List<EventSession> findAllActiveByEventIdWithDetails(@Param("eventId") Long eventId);
+
+    @Query("""
+    SELECT s FROM EventSession s
+    JOIN FETCH s.event
+    JOIN FETCH s.venue
+    JOIN FETCH s.hall
+    WHERE s.deletionOperationId = :opId
+    """)
+    List<EventSession> findAllByDeletionOperationIdWithDetails(@Param("opId") UUID opId);
+
+    @Query("""
+    SELECT s FROM EventSession s
+    JOIN FETCH s.event
+    JOIN FETCH s.venue
+    JOIN FETCH s.hall
+    WHERE s.hall.id = :hallId AND s.deletedAt IS NULL
+    """)
+    List<EventSession> findAllActiveByHallIdWithDetails(@Param("hallId") Long hallId);
+
+    @Query("""
+    SELECT s FROM EventSession s
+    JOIN FETCH s.event
+    JOIN FETCH s.venue
+    JOIN FETCH s.hall
+    WHERE s.hall.id = :hallId AND s.deletionOperationId = :opId
+    """)
+    List<EventSession> findAllByHallIdAndDeletionOperationIdWithDetails(
+            @Param("hallId") Long hallId,
+            @Param("opId") UUID opId
     );
 }
