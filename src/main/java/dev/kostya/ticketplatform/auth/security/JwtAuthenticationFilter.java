@@ -2,11 +2,16 @@ package dev.kostya.ticketplatform.auth.security;
 
 import dev.kostya.ticketplatform.auth.services.CookieService;
 import dev.kostya.ticketplatform.auth.services.JwtService;
+import dev.kostya.ticketplatform.auth.services.StaffAccessService;
+import dev.kostya.ticketplatform.common.enums.Role;
+import dev.kostya.ticketplatform.common.security.StaffAccessSnapshot;
+import dev.kostya.ticketplatform.common.security.UserPrincipal;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -16,7 +21,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * Фильтр безопасности сервлетов, перехватывающий каждый HTTP-запрос ровно один раз
@@ -36,12 +40,15 @@ import java.util.Optional;
  *   <li>Помещает объект аутентификации в {@link SecurityContextHolder} для дальнейших проверок прав доступа Spring Security.</li>
  * </ol>
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final String BEARER_PREFIX = "Bearer ";
+
     private final JwtService jwtService;
     private final CookieService cookieService;
+    private final StaffAccessService staffAccessService;
 
     @Override
     protected void doFilterInternal(
@@ -49,32 +56,61 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain
     ) throws ServletException, IOException {
-        String token = extractToken(request);
-
-        if (token == null || !jwtService.validateAccess(token)) {
-            filterChain.doFilter(request, response);
+        String token = extractToken( request );
+        if (token == null) {
+            filterChain.doFilter( request, response );
             return;
         }
 
-        AuthUserPrincipal userPrincipal = new AuthUserPrincipal(
-                jwtService.extractUserIdAccess(token),
-                jwtService.extractRole(token),
-                jwtService.extractSessionIdAccess(token),
-                List.of()
-        );
+        jwtService.extractTokenIdentity( token ).ifPresent( identity -> {
+            if (SecurityContextHolder.getContext().getAuthentication() != null) {
+                return;
+            }
 
-        if (SecurityContextHolder.getContext().getAuthentication() == null) {
-            Authentication authentication = new UsernamePasswordAuthenticationToken(
-                    userPrincipal,
+            AuthUserPrincipal principal = resolvePrincipal( identity );
+            if (principal == null) {
+                return;
+            }
+
+            Authentication auth = new UsernamePasswordAuthenticationToken(
+                    principal,
                     null,
-                    userPrincipal.getAuthorities()
+                    principal.getAuthorities()
             );
 
-            SecurityContextHolder.getContext()
-                    .setAuthentication(authentication);
+            SecurityContextHolder.getContext().setAuthentication( auth );
+        });
+
+        filterChain.doFilter( request, response );
+    }
+
+    private AuthUserPrincipal resolvePrincipal(TokenIdentity identity) {
+        if (identity.role() == Role.ROLE_STAFF) {
+            return new AuthUserPrincipal(
+                    identity.userId(),
+                    identity.role(),
+                    identity.sessionId(),
+                    List.of()
+            );
         }
 
-        filterChain.doFilter(request, response);
+        try {
+            StaffAccessSnapshot access = staffAccessService.resolve( identity.userId() );
+            if (!access.active() || access.role() != identity.role()) {
+                return null;
+            }
+
+            return new AuthUserPrincipal(
+                    access.userId(),
+                    access.role(),
+                    identity.sessionId(),
+                    access.scopes()
+            );
+        } catch (Exception ex) {
+            log.error("Failed to resolve staff access for user {}: {}",
+                    identity.userId(), ex.getMessage(), ex);
+            return null;
+        }
     }
 
     /**

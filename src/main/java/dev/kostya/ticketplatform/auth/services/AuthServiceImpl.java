@@ -3,7 +3,6 @@ package dev.kostya.ticketplatform.auth.services;
 import dev.kostya.ticketplatform.auth.dto.request.LoginRequest;
 import dev.kostya.ticketplatform.auth.dto.request.RegisterRequest;
 import dev.kostya.ticketplatform.auth.entity.User;
-import dev.kostya.ticketplatform.common.enums.Role;
 import dev.kostya.ticketplatform.auth.enums.UserStatus;
 import dev.kostya.ticketplatform.auth.exception.EmailAlreadyExistsException;
 import dev.kostya.ticketplatform.auth.exception.InvalidCredentialsException;
@@ -11,9 +10,10 @@ import dev.kostya.ticketplatform.auth.exception.UserBlockedException;
 import dev.kostya.ticketplatform.auth.exception.UsernameAlreadyExistsException;
 import dev.kostya.ticketplatform.auth.mapper.UserMapper;
 import dev.kostya.ticketplatform.auth.repositories.UserRepository;
+import dev.kostya.ticketplatform.auth.security.AuthUserPrincipal;
 import dev.kostya.ticketplatform.auth.security.Session;
 import dev.kostya.ticketplatform.auth.security.Tokens;
-import dev.kostya.ticketplatform.auth.security.AuthUserPrincipal;
+import dev.kostya.ticketplatform.common.enums.Role;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -40,6 +40,7 @@ public class AuthServiceImpl implements AuthService {
     private final JwtService jwtService;
     private final SessionService sessionService;
     private final UserRepository repository;
+    private final StaffAccessService staffAccessService;
     private final UserMapper mapper;
     private final PasswordEncoder passwordEncoder;
 
@@ -146,6 +147,13 @@ public class AuthServiceImpl implements AuthService {
         User user = repository.findById(userId)
                 .orElseThrow(InvalidCredentialsException::new);
 
+        if (user.isDeleted() || user.getUserStatus() == UserStatus.BLOCKED) {
+            throw new UserBlockedException();
+        }
+        if (user.getRole() != Role.ROLE_CLIENT) {
+            staffAccessService.loadAndCache(user.getId());
+        }
+
         AuthUserPrincipal principal = authenticate(user);
         UUID newJti = sessionService.rotateJTI(sessionId);
 
@@ -172,6 +180,10 @@ public class AuthServiceImpl implements AuthService {
     private Tokens createSessionWithTokens(User saved) {
         AuthUserPrincipal principal = authenticate(saved);
         Session session = sessionService.createSession(principal);
+
+        if (saved.getRole() != Role.ROLE_CLIENT) {
+            staffAccessService.loadAndCache(saved.getId());
+        }
 
         return jwtService.generateTokenPair(
                 principal,

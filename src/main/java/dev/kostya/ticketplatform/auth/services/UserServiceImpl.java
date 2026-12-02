@@ -8,8 +8,10 @@ import dev.kostya.ticketplatform.auth.entity.User;
 import dev.kostya.ticketplatform.auth.enums.UserStatus;
 import dev.kostya.ticketplatform.auth.exception.*;
 import dev.kostya.ticketplatform.auth.mapper.UserMapper;
+import dev.kostya.ticketplatform.auth.repositories.ScopeRepository;
 import dev.kostya.ticketplatform.auth.repositories.UserRepository;
 import dev.kostya.ticketplatform.auth.specifications.UserSpecification;
+import dev.kostya.ticketplatform.common.enums.Role;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -26,8 +28,11 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
     private final UserRepository repository;
-    private final UserMapper mapper;
+    private final ScopeRepository scopeRepository;
+    private final StaffAccessService staffAccessService;
+    private final SessionService sessionService;
     private final PasswordEncoder passwordEncoder;
+    private final UserMapper mapper;
 
     @Override
     public UserResponse getProfile(Long id) {
@@ -71,9 +76,19 @@ public class UserServiceImpl implements UserService {
         User user = repository.findById( id )
                 .orElseThrow( () -> new UserNotFoundException( id ) );
 
+
         validateUniqueness( user, request.username(), request.email() );
+        Role oldRole = user.getRole();
+        UserStatus oldStatus = user.getUserStatus();
 
         mapper.updateEntityFromDto( request, user );
+
+        if (oldRole != user.getRole() || oldStatus != user.getUserStatus()) {
+            staffAccessService.invalidateAfterCommit(id);
+            if (user.getUserStatus() == UserStatus.BLOCKED) {
+                sessionService.deleteAllSessions(id);
+            }
+        }
 
         return mapper.toResponse( user );
     }
@@ -84,11 +99,10 @@ public class UserServiceImpl implements UserService {
         User user = repository.findById( id )
                 .orElseThrow( () -> new UserNotFoundException( id ) );
 
-        UUID operationId = UUID.randomUUID();
-        user.markDeleted( operationId );
-
-        // Каскадный вызов микросервисов для удаления связанных сущностей
-        // В частности Scope Table
+        UUID operationId = user.markDeleted();
+        scopeRepository.softDeleteActiveByUserId(id, operationId, user.getDeletedAt());
+        staffAccessService.invalidateAfterCommit(id);
+        sessionService.deleteAllSessions(id);
     }
 
     @Transactional
