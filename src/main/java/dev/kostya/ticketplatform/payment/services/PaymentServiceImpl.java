@@ -1,6 +1,5 @@
 package dev.kostya.ticketplatform.payment.services;
 
-import dev.kostya.ticketplatform.common.dto.base.PageModel;
 import dev.kostya.ticketplatform.common.exception.BadRequestException;
 import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
 import dev.kostya.ticketplatform.payment.dto.request.PaymentCreateRequest;
@@ -15,13 +14,14 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 public class PaymentServiceImpl implements PaymentService {
     private final PaymentRepository repository;
-    private final PaymentGateway gateway;
+    private final PaymentGateway paymentGateway;
     private final PaymentMapper mapper;
 
     @Transactional
@@ -32,7 +32,7 @@ public class PaymentServiceImpl implements PaymentService {
         payment = repository.save( payment );
 
         boolean shouldFail = Boolean.TRUE.equals( request.simulateFailure() );
-        PaymentGatewayResult result = gateway.charge(
+        PaymentGatewayResult result = paymentGateway.charge(
                 request.orderId(),
                 request.amount(),
                 request.paymentMethod(),
@@ -52,12 +52,24 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Transactional
     @Override
-    public PaymentResponse refundOrderPayment(Long orderId) {
-        Payment payment = repository
-                .findFirstByOrderIdAndPaymentStatus( orderId, PaymentStatus.SUCCEEDED )
-                .orElseThrow( () -> new EntityNotFoundException("Succeeded payment for order", orderId) );
+    public PaymentResponse refundOrderPayment(Long orderId, BigDecimal refundAmount) {
+        if (refundAmount == null || refundAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BadRequestException("Refund amount must be positive");
+        }
 
-        PaymentGatewayResult result = gateway.refund(
+        Payment payment = repository
+                .findFirstByOrderIdAndPaymentStatusIn(
+                        orderId,
+                        List.of( PaymentStatus.SUCCEEDED, PaymentStatus.PARTIALLY_REFUNDED)
+                )
+                .orElseThrow( () -> new EntityNotFoundException("Refundable payment for order", orderId) );
+
+        BigDecimal newRefundedTotal = payment.getRefundedAmount().add( refundAmount );
+        if (newRefundedTotal.compareTo(payment.getAmount()) > 0) {
+            throw new BadRequestException("Refund amount exceeds remaining refundable payment amount");
+        }
+
+        PaymentGatewayResult result = paymentGateway.refund(
                 payment.getExternalTransactionId(),
                 payment.getAmount()
         );
@@ -66,7 +78,13 @@ public class PaymentServiceImpl implements PaymentService {
             throw new BadRequestException("Refund failed: " + result.failureReason());
         }
 
-        payment.setPaymentStatus( PaymentStatus.REFUNDED );
+        payment.setRefundedAmount( newRefundedTotal );
+        payment.setPaymentStatus(
+                newRefundedTotal.compareTo( payment.getAmount() ) == 0
+                        ? PaymentStatus.REFUNDED
+                        : PaymentStatus.PARTIALLY_REFUNDED
+        );
+
         return mapper.toResponse( payment );
     }
 
@@ -77,4 +95,12 @@ public class PaymentServiceImpl implements PaymentService {
                 repository.findAllByOrderIdOrderByCreatedAtDesc( orderId )
         );
     }
+
+//    @Transactional(readOnly = true)
+//    @Override
+//    public List<PaymentResponse> getSucceededPaymentsByOrderId(Long orderId) {
+//        return mapper.toResponseList(
+//                repository.findAllByOrderIdOrderByCreatedAtDesc( orderId )
+//        );
+//    }
 }

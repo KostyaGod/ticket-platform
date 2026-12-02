@@ -14,7 +14,8 @@ public interface PaymentMapper {
     @Mapping(target = "paymentStatus", constant = "PENDING")
     Payment toEntity(PaymentCreateRequest request);
 
-    PaymentResponse toResponse(Payment payment);
+    @Mapping(target = "auditMetadata", source = "entity")
+    PaymentResponse toResponse(Payment entity);
 
-    List<PaymentResponse> toResponseList(List<Payment> payments);
+    List<PaymentResponse> toResponseList(List<Payment> entityList);
 }

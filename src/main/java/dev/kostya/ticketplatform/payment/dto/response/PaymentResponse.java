@@ -6,12 +6,12 @@ import dev.kostya.ticketplatform.common.enums.PaymentMethod;
 import dev.kostya.ticketplatform.common.enums.PaymentStatus;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 
 public record PaymentResponse(
         Long id,
         Long orderId,
         BigDecimal amount,
+        BigDecimal refundedAmount,
         PaymentMethod paymentMethod,
         PaymentStatus paymentStatus,
         String externalTransactionId,
@@ -23,6 +23,7 @@ public record PaymentResponse(
                 payment.getId(),
                 payment.getOrderId(),
                 payment.getAmount(),
+                payment.getRefundedAmount(),
                 payment.getPaymentMethod(),
                 payment.getPaymentStatus(),
                 payment.getExternalTransactionId(),
