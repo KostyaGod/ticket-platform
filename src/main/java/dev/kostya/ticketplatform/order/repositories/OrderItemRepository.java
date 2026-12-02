@@ -59,7 +59,6 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
         WHERE oi.order.userId = :userId
           AND oi.itemStatus IN ('ACTIVE', 'REFUND_PENDING')
           AND oi.sessionStartAt >= :now
-        ORDER BY oi.sessionStartAt ASC
         """)
     Page<OrderItem> findUpcomingByUserId(
             @Param("userId") Long userId,
@@ -75,7 +74,6 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
         WHERE oi.order.userId = :userId
           AND oi.itemStatus = 'ACTIVE'
           AND oi.sessionStartAt < :now
-        ORDER BY oi.sessionStartAt DESC
         """)
     Page<OrderItem> findPastByUserId(
             @Param("userId") Long userId,
@@ -90,7 +88,6 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
         SELECT oi FROM OrderItem oi
         WHERE oi.order.userId = :userId
           AND oi.itemStatus IN :statuses
-        ORDER BY oi.sessionStartAt DESC
         """)
     Page<OrderItem> findByUserIdAndStatuses(
             @Param("userId") Long userId,

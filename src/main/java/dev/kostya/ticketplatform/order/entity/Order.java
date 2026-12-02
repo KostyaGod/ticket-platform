@@ -51,7 +51,7 @@ public class Order extends BaseAuditEntity {
     @Column(name = "failure_reason", length = 255)
     private String failureReason;
 
-    @OneToMany(mappedBy = "order", cascade = {CascadeType.PERSIST, CascadeType.MERGE, CascadeType.MERGE})
+    @OneToMany(mappedBy = "order", cascade = {CascadeType.PERSIST, CascadeType.MERGE})
     private List<OrderItem> items = new ArrayList<>();
 
     public void addItem(OrderItem item) {

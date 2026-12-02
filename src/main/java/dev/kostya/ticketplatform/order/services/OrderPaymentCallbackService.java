@@ -1,10 +1,12 @@
 package dev.kostya.ticketplatform.order.services;
 
+import dev.kostya.ticketplatform.common.events.payment.RefundRequestedEvent;
 import dev.kostya.ticketplatform.order.entity.Order;
 import dev.kostya.ticketplatform.order.entity.OrderItem;
 import dev.kostya.ticketplatform.order.enums.OrderItemStatus;
 import dev.kostya.ticketplatform.order.enums.OrderStatus;
 import dev.kostya.ticketplatform.order.enums.TicketStatus;
+import dev.kostya.ticketplatform.order.events.OrderPaymentEventPublisher;
 import dev.kostya.ticketplatform.order.repositories.OrderRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,6 +26,7 @@ public class OrderPaymentCallbackService {
     private static final int MAX_FAILURE_REASON_LENGTH = 255;
 
     private final OrderRepository orderRepository;
+    private final OrderPaymentEventPublisher eventPublisher;
 
     public record HoldReleaseDate(
             Long sessionId,
@@ -34,26 +37,48 @@ public class OrderPaymentCallbackService {
     /**
      * Финализирует оплаченный заказ: PENDING_PAYMENT -> PAID, билеты RESERVED -> SOLD.
      * Идемпотентен: при повторном событии для уже обработанного заказа возвращает Optional.empty().
+     * Если заказ успел перейти в EXPIRED/FAILED до прихода подтверждения оплаты:
+     * пытается восстановить билеты, если они всё ещё AVAILABLE, иначе запускает автоматический возврат.
      */
     @Transactional
     public Optional<HoldReleaseDate> handlePaymentSucceeded(Long orderId) {
-        Order order = orderRepository.findById( orderId )
-                .orElse(null);
+        Order order = lockAndLoadOrder( orderId );
 
         if (order == null) {
             log.warn("Received payment succeeded for unknown order {}", orderId);
             return Optional.empty();
         }
 
-        if (order.getOrderStatus() != OrderStatus.PENDING_PAYMENT) {
-            log.info("Ignoring payment succeeded for order {} already in status {}",
+        if (order.getOrderStatus() == OrderStatus.PAID
+                || order.getOrderStatus() == OrderStatus.PARTIALLY_REFUNDED
+                || order.getOrderStatus() == OrderStatus.REFUNDED) {
+            log.info("Ignoring duplicate payment succeeded for order {} already in status {}",
+                    orderId, order.getOrderStatus());
+            return Optional.empty();
+        }
+
+        if (order.getOrderStatus() == OrderStatus.EXPIRED || order.getOrderStatus() == OrderStatus.FAILED) {
+            boolean allAvailable = !order.getItems().isEmpty() && order.getItems().stream()
+                    .allMatch( item -> item.getTicket().getTicketStatus() == TicketStatus.AVAILABLE );
+
+            if (!allAvailable) {
+                log.error("Late payment succeeded for {} order {} but one or more tickets are no longer available; initiating automatic refund of {}",
+                        order.getOrderStatus(), orderId, order.getTotalAmount());
+                eventPublisher.publishRefundRequested(
+                        RefundRequestedEvent.of( order.getId(), List.of(), order.getTotalAmount() )
+                );
+                return Optional.empty();
+            }
+
+            log.warn("Recovering {} order {} to PAID after late payment confirmation", order.getOrderStatus(), orderId);
+        } else if (order.getOrderStatus() != OrderStatus.PENDING_PAYMENT) {
+            log.info("Ignoring payment succeeded for order {} in unexpected status {}",
                     orderId, order.getOrderStatus());
             return Optional.empty();
         }
 
         order.setOrderStatus( OrderStatus.PAID );
         order.setFailureReason( null );
-
 
         if (order.getItems().isEmpty()) {
             return Optional.empty();
@@ -69,7 +94,7 @@ public class OrderPaymentCallbackService {
                 : order.getUserId();
         Long sessionId = order.getItems().getFirst().getEventSessionId();
         List<Long> ticketIds = order.getItems().stream()
-                .map( i -> i.getTicket().getId())
+                .map( i -> i.getTicket().getId() )
                 .toList();
 
         return Optional.of( new HoldReleaseDate( sessionId, holdOwnerId, ticketIds ) );
@@ -98,8 +123,7 @@ public class OrderPaymentCallbackService {
      */
     @Transactional
     public void handleRefundSucceeded(Long orderId, List<Long> orderItemIds) {
-        Order order = orderRepository.findWithItemsAndTicketsById( orderId )
-                .orElse(null);
+        Order order = lockAndLoadOrder( orderId );
         if (order == null) {
             log.warn("Received refund succeeded for unknown order {}", orderId);
             return;
@@ -139,8 +163,7 @@ public class OrderPaymentCallbackService {
      */
     @Transactional
     public void handleRefundFailed(Long orderId, List<Long> orderItemIds, String failureReason) {
-        Order order = orderRepository.findWithItemsAndTicketsById( orderId )
-                .orElse(null);
+        Order order = lockAndLoadOrder( orderId );
         if (order == null) {
             log.warn("Received refund failure for unknown order {}", orderId);
             return;
@@ -161,8 +184,7 @@ public class OrderPaymentCallbackService {
     }
 
     private void cancelPendingOrder(Long orderId, OrderStatus targetStatus, String failureReason) {
-        Order order = orderRepository.findWithItemsAndTicketsById( orderId )
-                .orElse(null);
+        Order order = lockAndLoadOrder( orderId );
         if (order == null) {
             log.warn("Received {} transition for unknown order {}", targetStatus, orderId);
             return;
@@ -183,6 +205,13 @@ public class OrderPaymentCallbackService {
                 item.getTicket().setTicketStatus( TicketStatus.AVAILABLE );
             }
         }
+    }
+
+    private Order lockAndLoadOrder(Long orderId) {
+        if (orderRepository.findByIdForUpdate( orderId ).isEmpty()) {
+            return null;
+        }
+        return orderRepository.findWithItemsAndTicketsById( orderId ).orElse( null );
     }
 
     private String truncate(String value) {

@@ -27,7 +27,9 @@ import dev.kostya.ticketplatform.order.specifications.OrderSpecification;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -99,18 +101,27 @@ public class OrderServiceImpl implements OrderService {
             Pageable pageable
     ) {
         ClientTicketFilter effective = filter != null ? filter : ClientTicketFilter.UPCOMING;
+        Pageable effectivePageable = pageable.getSort().isSorted()
+                ? pageable
+                : PageRequest.of(
+                        pageable.getPageNumber(),
+                        pageable.getPageSize(),
+                        effective == ClientTicketFilter.UPCOMING
+                                ? Sort.by( Sort.Direction.ASC, "sessionStartAt" )
+                                : Sort.by( Sort.Direction.DESC, "sessionStartAt" )
+                );
         Instant now = Instant.now();
 
         Page<OrderItem> page = switch (effective) {
-            case UPCOMING -> orderItemRepository.findUpcomingByUserId( userId, now, pageable );
-            case PAST -> orderItemRepository.findPastByUserId( userId, now, pageable );
+            case UPCOMING -> orderItemRepository.findUpcomingByUserId( userId, now, effectivePageable );
+            case PAST -> orderItemRepository.findPastByUserId( userId, now, effectivePageable );
             case REFUNDED -> orderItemRepository.findByUserIdAndStatuses(
-                    userId, List.of( OrderItemStatus.REFUNDED ), pageable
+                    userId, List.of( OrderItemStatus.REFUNDED ), effectivePageable
             );
             case ALL -> orderItemRepository.findByUserIdAndStatuses(
                     userId,
                     List.of( OrderItemStatus.ACTIVE, OrderItemStatus.REFUND_PENDING, OrderItemStatus.REFUNDED ),
-                    pageable
+                    effectivePageable
             );
         };
 
@@ -121,6 +132,8 @@ public class OrderServiceImpl implements OrderService {
     @Override
     public TicketResponse getMyTicketById(Long userId, Long itemId) {
         OrderItem item = orderItemRepository.findByIdAndOrderUserId( itemId, userId )
+                .filter( i -> i.getItemStatus() != OrderItemStatus.PENDING
+                        && i.getItemStatus() != OrderItemStatus.CANCELLED )
                 .orElseThrow( () -> new EntityNotFoundException( "Ticket", itemId ) );
         return orderMapper.toClientTicket( item );
     }
@@ -166,6 +179,7 @@ public class OrderServiceImpl implements OrderService {
         return orderMapper.toDetails( updated );
     }
 
+    @Transactional
     @Override
     public OrderDetailsResponse refundFullOrder(Long orderId) {
         Order order = orderRepository.findWithItemsAndTicketsById( orderId )
@@ -197,6 +211,7 @@ public class OrderServiceImpl implements OrderService {
         return orderMapper.toDetails( order );
     }
 
+    @Transactional(readOnly = true)
     @Override
     public PageModel<OrderSummaryResponse> searchOrders(OrderFilter filter, Pageable pageable) {
         Page<Order> page = orderRepository.findAll(

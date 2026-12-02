@@ -12,10 +12,12 @@ import java.util.List;
 @Mapper(config = CentralMapperConfig.class)
 public interface OrderMapper {
     // --- Для админа и кассира ---
+    @Mapping(target = "auditMetadata", source = "entity")
     OrderSummaryResponse toSummary(Order entity);
 
     List<OrderSummaryResponse> toSummaryList(List<Order> entities);
 
+    @Mapping(target = "auditMetadata", source = "entity")
     OrderDetailsResponse toDetails(Order entity);
 
     @Mapping(target = "ticketId", source = "ticket.id")

@@ -75,10 +75,10 @@ public class RedisSeatHoldRepository implements SeatHoldRepository {
             
             local result = {'OK', tostring(effectiveTtl)}
             
-            for _, id in ipairs(active) then
+            for _, id in ipairs(active) do
                 table.insert(result, id)
             end
-            for _, id in ipairs(newIds) then
+            for _, id in ipairs(newIds) do
                 table.insert(result, id)
             end
             return result
