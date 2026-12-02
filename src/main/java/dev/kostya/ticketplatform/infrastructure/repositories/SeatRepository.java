@@ -40,7 +40,10 @@ public interface SeatRepository
     SET s.deletedAt = :now,
         s.deletionOperationId = :opId,
         s.updatedAt = :now
-    WHERE s.hall.venue.city.id = :cityId
+    WHERE s.hall.id IN (
+            SELECT h.id FROM Hall h
+            WHERE h.venue.id IN (SELECT v.id FROM Venue v WHERE v.city.id = :cityId)
+        )
         AND s.deletedAt IS NULL
     """)
     int softDeleteActiveByCityId(

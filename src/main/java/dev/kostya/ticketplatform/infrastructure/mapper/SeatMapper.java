@@ -10,8 +10,8 @@ import dev.kostya.ticketplatform.infrastructure.enums.SeatType;
 import org.mapstruct.*;
 
 @Mapper(config = CentralMapperConfig.class)
-public interface SeatMapper extends CentralMapperConfig {
-    @Mapping(target = "hall.id", source = "hallId")
+public interface SeatMapper {
+    @Mapping(target = "hall", ignore = true)
     @Mapping(target = "seatType", source = "seatType", defaultValue = "STANDARD")
     Seat toEntity(SeatCreateRequest seat);
 
@@ -20,7 +20,7 @@ public interface SeatMapper extends CentralMapperConfig {
 
     EntityReference<Seat> toReference(Seat entity);
 
-    @Mapping(target = "hall.id", source = "hallId")
+    @Mapping(target = "hall", ignore = true)
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void updateEntityFromDto(SeatUpdateRequest request, @MappingTarget Seat entity);
 }

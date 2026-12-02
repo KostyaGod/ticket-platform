@@ -44,6 +44,7 @@ public class CityServiceImpl implements CityService {
     private final InfrastructureEventPublisher eventPublisher;
     private final CityMapper cityMapper;
 
+    @Transactional(readOnly = true)
     @Override
     public PageModel<EntityReference<City>> getReferences(
             String nameFilter,
@@ -55,6 +56,7 @@ public class CityServiceImpl implements CityService {
         return new PageModel<>( page );
     }
 
+    @Transactional(readOnly = true)
     @Override
     public CityWithChildrenResponse getCity(Long cityId) {
         City city = cityRepository.findById( cityId )
@@ -63,6 +65,7 @@ public class CityServiceImpl implements CityService {
         return cityMapper.toWithChildrenResponse( city );
     }
 
+    @Transactional(readOnly = true)
     @Override
     public PageModel<CityDetailsResponse> getCities(CityFilter filter, Pageable pageable) {
         Specification<City> spec = CitySpecification.filterByCityFilter( filter );
@@ -94,7 +97,7 @@ public class CityServiceImpl implements CityService {
         String oldName = city.getName();
         cityMapper.updateEntityFromDto( request, city );
 
-        if (!Objects.equals(oldName, city.getName())) {
+        if (!city.isDeleted() && !Objects.equals(oldName, city.getName())) {
             eventPublisher.publishCitySynced(
                     CitySyncedEvent.of( city.getId(), city.getName() )
             );

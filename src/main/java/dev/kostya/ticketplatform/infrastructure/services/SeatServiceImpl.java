@@ -10,11 +10,13 @@ import dev.kostya.ticketplatform.infrastructure.dto.request.SeatFilter;
 import dev.kostya.ticketplatform.infrastructure.dto.request.SeatUpdateRequest;
 import dev.kostya.ticketplatform.common.dto.base.PageModel;
 import dev.kostya.ticketplatform.infrastructure.dto.response.SeatDetailsResponse;
+import dev.kostya.ticketplatform.infrastructure.entity.Hall;
 import dev.kostya.ticketplatform.infrastructure.entity.Seat;
 import dev.kostya.ticketplatform.common.exception.EntityNotDeletedException;
 import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
 import dev.kostya.ticketplatform.infrastructure.integration.events.InfrastructureEventPublisher;
 import dev.kostya.ticketplatform.infrastructure.mapper.SeatMapper;
+import dev.kostya.ticketplatform.infrastructure.repositories.HallRepository;
 import dev.kostya.ticketplatform.infrastructure.repositories.SeatRepository;
 import dev.kostya.ticketplatform.infrastructure.specifications.SeatSpecification;
 import lombok.RequiredArgsConstructor;
@@ -24,18 +26,18 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class SeatServiceImpl implements SeatService {
+    private final HallRepository hallRepository;
     private final SeatRepository seatRepository;
-
 
     private final InfrastructureEventPublisher eventPublisher;
     private final SeatMapper seatMapper;
 
+    @Transactional(readOnly = true)
     @Override
     public PageModel<EntityReference<Seat>> getReferences(
             Integer rowNumber,
@@ -54,7 +56,7 @@ public class SeatServiceImpl implements SeatService {
         );
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     @Override
     public SeatDetailsResponse getSeat(Long seatId) {
         Seat seat = seatRepository.findById( seatId )
@@ -63,6 +65,7 @@ public class SeatServiceImpl implements SeatService {
         return seatMapper.toDetailsResponse( seat );
     }
 
+    @Transactional(readOnly = true)
     @Override
     public PageModel<SeatDetailsResponse> getSeats(
             SeatFilter filter,
@@ -80,7 +83,13 @@ public class SeatServiceImpl implements SeatService {
     @Transactional
     @Override
     public SeatDetailsResponse create(SeatCreateRequest request) {
-        Seat seat = seatRepository.save( seatMapper.toEntity( request ) );
+        Hall hall = hallRepository.findByIdAndDeletedAtIsNull( request.hallId() )
+                .orElseThrow( () -> new EntityNotFoundException( "Hall", request.hallId() ) );
+
+        Seat entity = seatMapper.toEntity( request );
+        entity.setHall( hall );
+
+        Seat seat = seatRepository.save( entity );
         return seatMapper.toDetailsResponse( seat );
     }
 
@@ -90,11 +99,24 @@ public class SeatServiceImpl implements SeatService {
         Seat seat = seatRepository.findById( id )
                 .orElseThrow( () -> new EntityNotFoundException( "Seat", id ) );
 
+        if (request.hallId() != null && !request.hallId().equals( seat.getHallId() )) {
+            Hall hall;
+            if (!seat.isDeleted()) {
+                hall = hallRepository.findByIdAndDeletedAtIsNull( request.hallId() )
+                        .orElseThrow( () -> new EntityNotFoundException( "Hall", request.hallId() ) );
+            } else {
+                hall = hallRepository.findById( request.hallId() )
+                        .orElseThrow( () -> new EntityNotFoundException( "Hall", request.hallId() ) );
+            }
+            seat.setHall( hall );
+        }
+
         seatMapper.updateEntityFromDto( request, seat );
 
         return seatMapper.toDetailsResponse( seat );
     }
 
+    @Transactional
     @Override
     public void delete(Long id, boolean cascade) {
         Seat seat = seatRepository.findById( id )

@@ -1,5 +1,6 @@
 package dev.kostya.ticketplatform.infrastructure.mapper;
 
+import dev.kostya.ticketplatform.common.dto.base.EntityReference;
 import dev.kostya.ticketplatform.common.mapper.CentralMapperConfig;
 import dev.kostya.ticketplatform.infrastructure.dto.base.SeatKey;
 import dev.kostya.ticketplatform.infrastructure.dto.request.HallCreateRequest;
@@ -15,8 +16,8 @@ import java.util.List;
 import java.util.Map;
 
 @Mapper(config = CentralMapperConfig.class)
-public interface HallMapper extends CentralMapperConfig {
-    @Mapping(target = "venue.id", source = "venueId")
+public interface HallMapper {
+    @Mapping(target = "venue", ignore = true)
     Hall toEntity(HallCreateRequest request);
 
     @AfterMapping
@@ -51,11 +52,22 @@ public interface HallMapper extends CentralMapperConfig {
 
     List<HallDetailsResponse> toDetailsResponseList(List<Hall> entityList);
 
-    @Mapping(target = "children", source = "seats")
+    @Mapping(target = "children", source = "seats", qualifiedByName = "activeSeatReferences")
     @Mapping(target = "metadata", source = "entity")
     HallWithChildrenResponse toWithChildrenResponse(Hall entity);
 
-    @Mapping(target = "venue.id", source = "venueId")
+    @Named("activeSeatReferences")
+    default List<EntityReference<Seat>> mapActiveSeats(List<Seat> seats) {
+        if (seats == null) {
+            return List.of();
+        }
+        return seats.stream()
+                .filter(s -> !s.isDeleted())
+                .map(EntityReference::new)
+                .toList();
+    }
+
+    @Mapping(target = "venue", ignore = true)
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void updateEntityFromDto(HallUpdateRequest request, @MappingTarget Hall entity);
 

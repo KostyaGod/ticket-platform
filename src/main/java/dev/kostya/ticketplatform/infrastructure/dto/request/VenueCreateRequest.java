@@ -12,6 +12,10 @@ public record VenueCreateRequest(
 
         @NotNull(message = "City ID is required")
         @Positive(message = "City ID must be positive")
-        Long cityId
+        Long cityId,
+
+        @NotNull(message = "Organization ID is required")
+        @Positive(message = "Organization ID must be positive")
+        Long organizationId
 ) {
 }

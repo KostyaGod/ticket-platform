@@ -13,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface HallRepository
@@ -26,9 +27,12 @@ public interface HallRepository
                 h.venue.id
         )
         FROM Hall h
+        WHERE h.deletedAt IS NULL
         ORDER BY h.id
         """)
     Page<HallSyncDto> findAllForSync(Pageable pageable);
+
+    Optional<Hall> findByIdAndDeletedAtIsNull(Long id);
 
     Page<EntityReference<Hall>> findByNameContainingIgnoreCaseAndDeletedAtIsNull(
             String name,

@@ -10,12 +10,14 @@ import dev.kostya.ticketplatform.common.dto.base.PageModel;
 import dev.kostya.ticketplatform.infrastructure.dto.response.HallDetailsResponse;
 import dev.kostya.ticketplatform.infrastructure.dto.response.HallWithChildrenResponse;
 import dev.kostya.ticketplatform.infrastructure.entity.Hall;
+import dev.kostya.ticketplatform.infrastructure.entity.Venue;
 import dev.kostya.ticketplatform.common.exception.EntityNotDeletedException;
 import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
 import dev.kostya.ticketplatform.infrastructure.integration.events.InfrastructureEventPublisher;
 import dev.kostya.ticketplatform.infrastructure.mapper.HallMapper;
 import dev.kostya.ticketplatform.infrastructure.repositories.HallRepository;
 import dev.kostya.ticketplatform.infrastructure.repositories.SeatRepository;
+import dev.kostya.ticketplatform.infrastructure.repositories.VenueRepository;
 import dev.kostya.ticketplatform.infrastructure.specifications.HallSpecification;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -31,12 +33,14 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class HallServiceImpl implements HallService {
+    private final VenueRepository venueRepository;
     private final HallRepository hallRepository;
     private final SeatRepository seatRepository;
 
     private final InfrastructureEventPublisher eventPublisher;
     private final HallMapper hallMapper;
 
+    @Transactional(readOnly = true)
     @Override
     public PageModel<EntityReference<Hall>> getReferences(
             String nameFilter,
@@ -48,6 +52,7 @@ public class HallServiceImpl implements HallService {
         return new PageModel<>( page );
     }
 
+    @Transactional(readOnly = true)
     @Override
     public HallWithChildrenResponse getHall(Long hallId) {
         Hall hall = hallRepository.findById( hallId )
@@ -56,6 +61,7 @@ public class HallServiceImpl implements HallService {
         return hallMapper.toWithChildrenResponse( hall );
     }
 
+    @Transactional(readOnly = true)
     @Override
     public PageModel<HallDetailsResponse> getHalls(
             HallFilter filter,
@@ -73,7 +79,13 @@ public class HallServiceImpl implements HallService {
     @Transactional
     @Override
     public HallDetailsResponse create(HallCreateRequest request) {
-        Hall hall = hallRepository.save( hallMapper.toEntity( request ) );
+        Venue venue = venueRepository.findByIdAndDeletedAtIsNull( request.venueId() )
+                .orElseThrow( () -> new EntityNotFoundException( "Venue", request.venueId() ) );
+
+        Hall entity = hallMapper.toEntity( request );
+        entity.setVenue( venue );
+
+        Hall hall = hallRepository.save( entity );
         eventPublisher.publishHallSynced(
                 HallSyncedEvent.of( hall.getId(), hall.getVenueId(), hall.getName() )
         );
@@ -89,10 +101,27 @@ public class HallServiceImpl implements HallService {
 
         String oldName = hall.getName();
         Long oldVenueId = hall.getVenueId();
+
+        if (request.venueId() != null && !request.venueId().equals( oldVenueId )) {
+            Venue venue;
+            if (!hall.isDeleted()) {
+                venue = venueRepository.findByIdAndDeletedAtIsNull( request.venueId() )
+                        .orElseThrow(() -> new EntityNotFoundException("Venue", request.venueId()));
+            } else {
+                venue = venueRepository.findById( request.venueId() )
+                        .orElseThrow(() -> new EntityNotFoundException("Venue", request.venueId()));
+            }
+            hall.setVenue( venue );
+        }
+
         hallMapper.updateEntityFromDto( request, hall );
 
+        if (hall.isDeleted()) {
+            return hallMapper.toDetailsResponse( hall );
+        }
+
         if (!Objects.equals(oldName, hall.getName())
-                ||  !Objects.equals(oldVenueId, hall.getVenueId())) {
+                || !Objects.equals(oldVenueId, hall.getVenueId())) {
             eventPublisher.publishHallSynced(
                     HallSyncedEvent.of( hall.getId(), hall.getVenueId(), hall.getName() )
             );
@@ -119,7 +148,7 @@ public class HallServiceImpl implements HallService {
         Instant now = Instant.now();
 
         if (cascade) {
-            seatRepository.softDeleteActiveByVenueId( id, operationId, now );
+            seatRepository.softDeleteActiveByHallId( id, operationId, now );
         }
 
         eventPublisher.publishEntityDeleted(

@@ -12,11 +12,13 @@ import dev.kostya.ticketplatform.infrastructure.dto.request.VenueUpdateRequest;
 import dev.kostya.ticketplatform.common.dto.base.PageModel;
 import dev.kostya.ticketplatform.infrastructure.dto.response.VenueDetailsResponse;
 import dev.kostya.ticketplatform.infrastructure.dto.response.VenueWithChildrenResponse;
+import dev.kostya.ticketplatform.infrastructure.entity.City;
 import dev.kostya.ticketplatform.infrastructure.entity.Venue;
 import dev.kostya.ticketplatform.common.exception.EntityNotDeletedException;
 import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
 import dev.kostya.ticketplatform.infrastructure.integration.events.InfrastructureEventPublisher;
 import dev.kostya.ticketplatform.infrastructure.mapper.VenueMapper;
+import dev.kostya.ticketplatform.infrastructure.repositories.CityRepository;
 import dev.kostya.ticketplatform.infrastructure.repositories.HallRepository;
 import dev.kostya.ticketplatform.infrastructure.repositories.SeatRepository;
 import dev.kostya.ticketplatform.infrastructure.repositories.VenueRepository;
@@ -36,6 +38,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class VenueServiceImpl implements VenueService {
+    private final CityRepository cityRepository;
     private final VenueRepository venueRepository;
     private final HallRepository hallRepository;
     private final SeatRepository seatRepository;
@@ -43,6 +46,7 @@ public class VenueServiceImpl implements VenueService {
     private final InfrastructureEventPublisher eventPublisher;
     private final VenueMapper venueMapper;
 
+    @Transactional(readOnly = true)
     @Override
     public PageModel<EntityReference<Venue>> getReferences(
             String nameFilter,
@@ -54,6 +58,7 @@ public class VenueServiceImpl implements VenueService {
         return new PageModel<>( page );
     }
 
+    @Transactional(readOnly = true)
     @Override
     public VenueWithChildrenResponse getVenue(Long venueId) {
         Venue venue = venueRepository.findById( venueId )
@@ -62,6 +67,7 @@ public class VenueServiceImpl implements VenueService {
         return venueMapper.toWithChildrenResponse( venue );
     }
 
+    @Transactional(readOnly = true)
     @Override
     public PageModel<VenueDetailsResponse> getVenues(
             VenueFilter filter,
@@ -79,7 +85,14 @@ public class VenueServiceImpl implements VenueService {
     @Transactional
     @Override
     public VenueDetailsResponse create(VenueCreateRequest request) {
-        Venue venue = venueRepository.save( venueMapper.toEntity( request ) );
+        City city = cityRepository.findByIdAndDeletedAtIsNull( request.cityId() )
+                .orElseThrow( () -> new EntityNotFoundException( "City", request.cityId() ) );
+
+        Venue entity = venueMapper.toEntity( request );
+        entity.setCity( city );
+        entity.setOrganizationId( request.organizationId() );
+
+        Venue venue = venueRepository.save( entity );
         eventPublisher.publishVenueSynced(
                 VenueSyncedEvent.of(
                         venue.getId(), venue.getCityId(), venue.getOrganizationId(), venue.getName()
@@ -97,10 +110,27 @@ public class VenueServiceImpl implements VenueService {
 
         String oldName = venue.getName();
         Long oldCityId = venue.getCityId();
+
+        if (request.cityId() != null && !request.cityId().equals( oldCityId )) {
+            City city;
+            if (!venue.isDeleted()) {
+                city = cityRepository.findByIdAndDeletedAtIsNull( request.cityId() )
+                        .orElseThrow( () -> new EntityNotFoundException( "City", request.cityId() ) );
+            } else {
+                city = cityRepository.findById( request.cityId() )
+                        .orElseThrow( () -> new EntityNotFoundException( "City", request.cityId() ) );
+            }
+            venue.setCity( city );
+        }
+
         venueMapper.updateEntityFromDto( request, venue );
 
+        if (venue.isDeleted()) {
+            return venueMapper.toDetailsResponse( venue );
+        }
+
         if (!Objects.equals(oldName, venue.getName())
-                ||  !Objects.equals(oldCityId, venue.getCityId())) {
+                || !Objects.equals(oldCityId, venue.getCityId())) {
             eventPublisher.publishVenueSynced(
                     VenueSyncedEvent.of(
                             venue.getId(), venue.getCityId(), venue.getOrganizationId(), venue.getName()

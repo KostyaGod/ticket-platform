@@ -13,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface VenueRepository
@@ -27,9 +28,14 @@ public interface VenueRepository
                 v.city.id
         )
         FROM Venue v
+        WHERE v.deletedAt IS NULL
         ORDER BY v.id
         """)
     Page<VenueSyncDto> findAllForSync(Pageable pageable);
+
+    Optional<Venue> findByIdAndDeletedAtIsNull(Long id);
+
+    boolean existsByOrganizationIdAndDeletedAtIsNull(Long organizationId);
 
     Page<EntityReference<Venue>> findByNameContainingIgnoreCaseAndDeletedAtIsNull(
             String name,

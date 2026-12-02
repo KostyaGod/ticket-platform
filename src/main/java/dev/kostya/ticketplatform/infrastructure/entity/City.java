@@ -8,6 +8,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Entity
@@ -31,7 +32,7 @@ public class City extends SoftDeletableEntity implements IdentifiableAndNamed {
     private String timezone;
 
     @OneToMany(mappedBy = "city")
-    private List<Venue> venues;
+    private List<Venue> venues = new ArrayList<>();
 
     public void addVenue(Venue venue) {
         venues.add(venue);
