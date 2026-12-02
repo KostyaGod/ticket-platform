@@ -1,20 +1,23 @@
 package dev.kostya.ticketplatform.order.dto.response;
 
-import dev.kostya.ticketplatform.common.dto.base.EntityAuditMetadata;
-import dev.kostya.ticketplatform.order.entity.Ticket;
-import dev.kostya.ticketplatform.order.enums.TicketStatus;
+import dev.kostya.ticketplatform.order.enums.OrderItemStatus;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
 
 public record TicketResponse(
         Long id,
-        Long eventSessionId,
-        Long seatId,
-        Integer rowNumber,
-        Integer seatNumber,
-        String seatType,
+        UUID ticketCode,
+        OrderItemStatus itemStatus,
         BigDecimal price,
-        TicketStatus ticketStatus,
-        EntityAuditMetadata<Ticket> auditMetadata
+        Long eventSessionId,
+        String eventName,
+        String venueName,
+        String hallName,
+        Instant sessionStartAt,
+        int rowNumber,
+        int seatNumber,
+        String seatType
 ) {
 }

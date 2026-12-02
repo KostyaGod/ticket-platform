@@ -48,6 +48,9 @@ public class Order extends BaseAuditEntity {
     @Column(name = "expires_at")
     private Instant expiresAt;
 
+    @Column(name = "failure_reason", length = 255)
+    private String failureReason;
+
     @OneToMany(mappedBy = "order", cascade = {CascadeType.PERSIST, CascadeType.MERGE, CascadeType.MERGE})
     private List<OrderItem> items = new ArrayList<>();
 

@@ -1,7 +1,6 @@
 package dev.kostya.ticketplatform.order.entity;
 
 import dev.kostya.ticketplatform.common.entity.BaseAuditEntity;
-import dev.kostya.ticketplatform.order.enums.SeatType;
 import dev.kostya.ticketplatform.order.enums.OrderItemStatus;
 import jakarta.persistence.*;
 import lombok.Getter;
