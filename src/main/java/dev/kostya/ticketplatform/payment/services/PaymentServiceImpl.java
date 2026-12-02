@@ -20,6 +20,8 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class PaymentServiceImpl implements PaymentService {
+    private static final int MAX_FAILURE_REASON_LENGTH = 255;
+
     private final PaymentRepository repository;
     private final PaymentGateway paymentGateway;
     private final PaymentMapper mapper;
@@ -27,6 +29,14 @@ public class PaymentServiceImpl implements PaymentService {
     @Transactional
     @Override
     public PaymentResponse processPayment(PaymentCreateRequest request) {
+        List<Payment> existingPaid = repository.findAllForUpdateByOrderIdAndPaymentStatusIn(
+                request.orderId(),
+                List.of( PaymentStatus.SUCCEEDED, PaymentStatus.PARTIALLY_REFUNDED, PaymentStatus.REFUNDED )
+        );
+        if (!existingPaid.isEmpty()) {
+            return mapper.toResponse( existingPaid.getFirst() );
+        }
+
         Payment payment = mapper.toEntity( request );
 
         payment = repository.save( payment );
@@ -44,7 +54,7 @@ public class PaymentServiceImpl implements PaymentService {
             payment.setExternalTransactionId( result.externalTransactionId() );
         } else {
             payment.setPaymentStatus( PaymentStatus.FAILED );
-            payment.setFailureReason( result.failureReason() );
+            payment.setFailureReason( truncate( result.failureReason() ) );
         }
 
         return mapper.toResponse( payment );
@@ -58,10 +68,12 @@ public class PaymentServiceImpl implements PaymentService {
         }
 
         Payment payment = repository
-                .findFirstByOrderIdAndPaymentStatusIn(
+                .findAllForUpdateByOrderIdAndPaymentStatusIn(
                         orderId,
-                        List.of( PaymentStatus.SUCCEEDED, PaymentStatus.PARTIALLY_REFUNDED)
+                        List.of( PaymentStatus.SUCCEEDED, PaymentStatus.PARTIALLY_REFUNDED )
                 )
+                .stream()
+                .findFirst()
                 .orElseThrow( () -> new EntityNotFoundException("Refundable payment for order", orderId) );
 
         BigDecimal newRefundedTotal = payment.getRefundedAmount().add( refundAmount );
@@ -71,7 +83,7 @@ public class PaymentServiceImpl implements PaymentService {
 
         PaymentGatewayResult result = paymentGateway.refund(
                 payment.getExternalTransactionId(),
-                payment.getAmount()
+                refundAmount
         );
 
         if (!result.success()) {
@@ -86,6 +98,13 @@ public class PaymentServiceImpl implements PaymentService {
         );
 
         return mapper.toResponse( payment );
+    }
+
+    private String truncate(String value) {
+        if (value == null || value.length() <= MAX_FAILURE_REASON_LENGTH) {
+            return value;
+        }
+        return value.substring(0, MAX_FAILURE_REASON_LENGTH);
     }
 
     @Transactional(readOnly = true)
