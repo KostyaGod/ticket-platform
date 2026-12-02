@@ -8,7 +8,7 @@ public record LoginRequest(
         String login,
 
         @NotBlank(message = "Password is required.")
-        @Size(min = 8, max = 255,
+        @Size(min = 8, max = 100,
                 message = "Password must contain from 8 to 100 characters.")
         String password
 ) { }

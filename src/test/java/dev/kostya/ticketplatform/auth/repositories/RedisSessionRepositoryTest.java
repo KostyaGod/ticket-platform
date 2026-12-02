@@ -11,6 +11,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.SetOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
 
 import java.util.*;
 
@@ -35,8 +36,8 @@ public class RedisSessionRepositoryTest {
     @InjectMocks
     private RedisSessionRepository repository;
 
-    private static final String SESSION_KEY_PREFIX = "session";
-    private static final String USER_KEY_PREFIX = "user";
+    private static final String SESSION_KEY_PREFIX = "session:";
+    private static final String USER_KEY_PREFIX = "user:";
 
     private final Session session = new Session(
             UUID.randomUUID(),
@@ -84,18 +85,40 @@ public class RedisSessionRepositoryTest {
     void updateJti_success() {
         UUID newJti = UUID.randomUUID();
 
-        when(redisTemplate.opsForHash())
-                .thenReturn(hashOperations);
+        when(redisTemplate.execute(
+                any(RedisScript.class),
+                eq(List.of(SESSION_KEY_PREFIX + session.getSessionId())),
+                eq("jti"),
+                eq(newJti.toString())
+        )).thenReturn(1L);
 
         repository.updateJti(session.getSessionId(), newJti);
 
-        verify(hashOperations).put(
-                SESSION_KEY_PREFIX + session.getSessionId().toString(),
-                "jti",
-                newJti.toString()
+        verify(redisTemplate).execute(
+                any(RedisScript.class),
+                eq(List.of(SESSION_KEY_PREFIX + session.getSessionId())),
+                eq("jti"),
+                eq(newJti.toString())
         );
 
         verifyNoMoreInteractions(redisTemplate);
+    }
+
+    @Test
+    void updateJti_shouldThrowException_whenSessionMissing() {
+        UUID newJti = UUID.randomUUID();
+
+        when(redisTemplate.execute(
+                any(RedisScript.class),
+                eq(List.of(SESSION_KEY_PREFIX + session.getSessionId())),
+                eq("jti"),
+                eq(newJti.toString())
+        )).thenReturn(0L);
+
+        assertThrows(
+                SessionNotFoundException.class,
+                () -> repository.updateJti(session.getSessionId(), newJti)
+        );
     }
 
     @Test

@@ -38,9 +38,11 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
     private final JwtService jwtService;
+
     private final SessionService sessionService;
-    private final UserRepository repository;
     private final StaffAccessService staffAccessService;
+
+    private final UserRepository repository;
     private final UserMapper mapper;
     private final PasswordEncoder passwordEncoder;
 
@@ -166,6 +168,10 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public void logout(String refreshToken) {
+        if (!jwtService.validateRefresh(refreshToken)) {
+            throw new InvalidCredentialsException();
+        }
+
         UUID jti = jwtService.extractJTI(refreshToken);
         UUID sessionId = jwtService.extractSessionIdRefresh(refreshToken);
         if (!sessionService.validate(sessionId, jti)) {

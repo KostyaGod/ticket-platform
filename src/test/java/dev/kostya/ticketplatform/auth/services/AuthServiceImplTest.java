@@ -423,6 +423,9 @@ public class AuthServiceImplTest {
         UUID oldJti = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
 
+        when(jwtService.validateRefresh(refreshToken))
+                .thenReturn(true);
+
         when(jwtService.extractJTI(refreshToken))
                 .thenReturn(oldJti);
 
@@ -437,6 +440,7 @@ public class AuthServiceImplTest {
 
         authService.logout(refreshToken);
 
+        verify(jwtService).validateRefresh(refreshToken);
         verify(jwtService).extractJTI(refreshToken);
         verify(jwtService).extractSessionIdRefresh(refreshToken);
         verify(sessionService).validate(sessionId, oldJti);
@@ -444,9 +448,26 @@ public class AuthServiceImplTest {
     }
 
     @Test
+    void logout_shouldThrowException_whenRefreshTokenInvalid() {
+        when(jwtService.validateRefresh(refreshToken))
+                .thenReturn(false);
+
+        assertThrows(
+                InvalidCredentialsException.class,
+                () -> authService.logout(refreshToken)
+        );
+
+        verify(jwtService).validateRefresh(refreshToken);
+        verifyNoInteractions(sessionService);
+    }
+
+    @Test
     void logout_shouldThrowException_whenSessionIsInvalid() {
         UUID oldJti = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
+
+        when(jwtService.validateRefresh(refreshToken))
+                .thenReturn(true);
 
         when(jwtService.extractJTI(refreshToken))
                 .thenReturn(oldJti);
@@ -462,6 +483,7 @@ public class AuthServiceImplTest {
                 () -> authService.logout(refreshToken)
         );
 
+        verify(jwtService).validateRefresh(refreshToken);
         verify(sessionService).validate(sessionId, oldJti);
         verify(sessionService, never()).deleteSession(any(), any());
     }

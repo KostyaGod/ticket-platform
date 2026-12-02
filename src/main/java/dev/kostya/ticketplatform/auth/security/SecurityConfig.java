@@ -28,8 +28,8 @@ public class SecurityConfig {
             "/events/catalog",
             "/events/list",
             "/events/{id:[0-9]+}",
-            "/sessions/{eventId:[0-9]+}",
-            "/sessions/available-days/**"
+            "/event/sessions/{eventId:[0-9]+}",
+            "/event/sessions/available-days/**"
     };
     private final CustomAuthenticationEntryPoint authenticationEntryPoint;
     private final CustomAccessDeniedHandler accessDeniedHandler;

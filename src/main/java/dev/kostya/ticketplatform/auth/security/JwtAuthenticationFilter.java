@@ -85,7 +85,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     private AuthUserPrincipal resolvePrincipal(TokenIdentity identity) {
-        if (identity.role() == Role.ROLE_STAFF) {
+        if (identity.role() == Role.ROLE_CLIENT) {
             return new AuthUserPrincipal(
                     identity.userId(),
                     identity.role(),

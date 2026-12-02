@@ -81,7 +81,7 @@ public class AuthController {
             @ApiResponse(responseCode = "401", description = "Refresh токен не передан, недействителен или сессия отозвана",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @GetMapping("/refresh")
+    @PostMapping("/refresh")
     @ResponseStatus(HttpStatus.OK)
     public void refresh(
             HttpServletResponse response,
@@ -101,7 +101,7 @@ public class AuthController {
             @ApiResponse(responseCode = "401", description = "Refresh токен отсутствует или недействителен",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @GetMapping("/logout")
+    @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(
             HttpServletResponse response,
