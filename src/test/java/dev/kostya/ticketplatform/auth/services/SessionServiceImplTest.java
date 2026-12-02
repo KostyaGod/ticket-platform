@@ -1,11 +1,11 @@
 package dev.kostya.ticketplatform.auth.services;
 
 import dev.kostya.ticketplatform.auth.dto.response.SessionResponse;
-import dev.kostya.ticketplatform.auth.enums.Role;
+import dev.kostya.ticketplatform.common.enums.Role;
 import dev.kostya.ticketplatform.auth.repositories.SessionRepository;
-import dev.kostya.ticketplatform.auth.security.JwtProperties;
+import dev.kostya.ticketplatform.auth.config.JwtProperties;
 import dev.kostya.ticketplatform.auth.security.Session;
-import dev.kostya.ticketplatform.auth.security.UserPrincipal;
+import dev.kostya.ticketplatform.common.security.UserPrincipal;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;

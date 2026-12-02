@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -55,10 +56,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        UserPrincipal userPrincipal = new UserPrincipal(
+        AuthUserPrincipal userPrincipal = new AuthUserPrincipal(
                 jwtService.extractUserIdAccess(token),
                 jwtService.extractRole(token),
-                jwtService.extractSessionIdAccess(token)
+                jwtService.extractSessionIdAccess(token),
+                List.of()
         );
 
         if (SecurityContextHolder.getContext().getAuthentication() == null) {

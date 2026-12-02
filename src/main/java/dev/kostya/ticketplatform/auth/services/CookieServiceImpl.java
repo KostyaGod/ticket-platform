@@ -1,6 +1,6 @@
 package dev.kostya.ticketplatform.auth.services;
 
-import dev.kostya.ticketplatform.auth.security.JwtProperties;
+import dev.kostya.ticketplatform.auth.config.JwtProperties;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;

@@ -1,9 +1,10 @@
 package dev.kostya.ticketplatform.auth.services;
 
-import dev.kostya.ticketplatform.auth.enums.Role;
-import dev.kostya.ticketplatform.auth.security.JwtProperties;
+import dev.kostya.ticketplatform.auth.security.TokenIdentity;
+import dev.kostya.ticketplatform.common.enums.Role;
+import dev.kostya.ticketplatform.auth.config.JwtProperties;
 import dev.kostya.ticketplatform.auth.security.Tokens;
-import dev.kostya.ticketplatform.auth.security.UserPrincipal;
+import dev.kostya.ticketplatform.common.security.UserPrincipal;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.util.Date;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -189,6 +191,20 @@ public class JwtServiceImpl implements JwtService {
                 extractClaimsRefresh(token)
                         .get("jti", String.class)
         );
+    }
+
+    @Override
+    public Optional<TokenIdentity> extractTokenIdentity(String token) {
+        try {
+            Claims claims = extractClaimsAccess(token);
+            Long userId = Long.valueOf(claims.getSubject());
+            Role role = Role.valueOf(claims.get("role", String.class));
+            UUID sessionId = UUID.fromString(claims.get("session", String.class));
+
+            return Optional.of(new TokenIdentity(userId, role, sessionId));
+        } catch (JwtException | IllegalArgumentException e) {
+            return Optional.empty();
+        }
     }
 
     private Claims extractClaimsAccess(String token) {

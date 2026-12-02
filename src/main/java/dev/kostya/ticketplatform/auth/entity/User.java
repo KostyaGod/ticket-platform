@@ -2,12 +2,9 @@ package dev.kostya.ticketplatform.auth.entity;
 
 import dev.kostya.ticketplatform.auth.enums.*;
 import dev.kostya.ticketplatform.common.entity.SoftDeletableEntity;
-import dev.kostya.ticketplatform.common.enums.EntityStatus;
+import dev.kostya.ticketplatform.common.enums.Role;
 import jakarta.persistence.*;
 import lombok.*;
-import lombok.experimental.SuperBuilder;
-
-import java.util.UUID;
 
 @Getter @Setter
 @NoArgsConstructor

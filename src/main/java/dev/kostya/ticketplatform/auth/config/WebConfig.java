@@ -1,4 +1,4 @@
-package dev.kostya.ticketplatform.auth.security;
+package dev.kostya.ticketplatform.auth.config;
 
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.web.PageableHandlerMethodArgumentResolver;

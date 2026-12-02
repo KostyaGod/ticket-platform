@@ -2,7 +2,7 @@ package dev.kostya.ticketplatform.auth.services;
 
 import dev.kostya.ticketplatform.auth.dto.response.SessionResponse;
 import dev.kostya.ticketplatform.auth.security.Session;
-import dev.kostya.ticketplatform.auth.security.UserPrincipal;
+import dev.kostya.ticketplatform.common.security.UserPrincipal;
 
 import java.util.List;
 import java.util.UUID;

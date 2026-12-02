@@ -1,7 +1,7 @@
 package dev.kostya.ticketplatform.auth.controllers;
 
 import dev.kostya.ticketplatform.auth.dto.response.SessionResponse;
-import dev.kostya.ticketplatform.auth.security.UserPrincipal;
+import dev.kostya.ticketplatform.auth.security.AuthUserPrincipal;
 import dev.kostya.ticketplatform.auth.services.SessionService;
 import dev.kostya.ticketplatform.common.dto.response.ErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -43,7 +43,7 @@ public class SessionController {
     @GetMapping("/me")
     @ResponseStatus(HttpStatus.OK)
     public List<SessionResponse> getAllMySessions(
-            @AuthenticationPrincipal UserPrincipal principal
+            @AuthenticationPrincipal AuthUserPrincipal principal
     ) {
         return sessionService.getSessions(
                 principal.getId(),
@@ -65,7 +65,7 @@ public class SessionController {
     @DeleteMapping("/me/{sessionId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteMySession(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @AuthenticationPrincipal AuthUserPrincipal principal,
             @Parameter(description = "Идентификатор сессии (UUID)", required = true)
             @PathVariable UUID sessionId
     ) {
@@ -87,7 +87,7 @@ public class SessionController {
     @DeleteMapping("/me")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteAllMySessions(
-            @AuthenticationPrincipal UserPrincipal principal
+            @AuthenticationPrincipal AuthUserPrincipal principal
     ) {
         sessionService.deleteAllSessions(principal.getId());
     }

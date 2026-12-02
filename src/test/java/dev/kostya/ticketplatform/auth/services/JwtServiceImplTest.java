@@ -1,9 +1,9 @@
 package dev.kostya.ticketplatform.auth.services;
 
-import dev.kostya.ticketplatform.auth.enums.Role;
-import dev.kostya.ticketplatform.auth.security.JwtProperties;
+import dev.kostya.ticketplatform.common.enums.Role;
+import dev.kostya.ticketplatform.auth.config.JwtProperties;
 import dev.kostya.ticketplatform.auth.security.Tokens;
-import dev.kostya.ticketplatform.auth.security.UserPrincipal;
+import dev.kostya.ticketplatform.common.security.UserPrincipal;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.BeforeEach;

@@ -6,7 +6,7 @@ import dev.kostya.ticketplatform.auth.dto.request.UpdateProfileRequest;
 import dev.kostya.ticketplatform.auth.dto.request.UpdateUserRequest;
 import dev.kostya.ticketplatform.auth.dto.response.UserResponse;
 import dev.kostya.ticketplatform.auth.entity.User;
-import dev.kostya.ticketplatform.auth.security.UserPrincipal;
+import dev.kostya.ticketplatform.auth.security.AuthUserPrincipal;
 import dev.kostya.ticketplatform.common.mapper.CentralMapperConfig;
 import org.mapstruct.*;
 
@@ -16,7 +16,7 @@ public interface UserMapper {
 
     User toEntity(CreateUserRequest dto);
 
-    UserPrincipal toPrincipal(User user);
+    AuthUserPrincipal toPrincipal(User user);
 
     @Mapping(target = "metadata", source = "entity")
     UserResponse toResponse(User entity);

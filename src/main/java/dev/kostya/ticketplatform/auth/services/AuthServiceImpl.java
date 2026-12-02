@@ -3,7 +3,7 @@ package dev.kostya.ticketplatform.auth.services;
 import dev.kostya.ticketplatform.auth.dto.request.LoginRequest;
 import dev.kostya.ticketplatform.auth.dto.request.RegisterRequest;
 import dev.kostya.ticketplatform.auth.entity.User;
-import dev.kostya.ticketplatform.auth.enums.Role;
+import dev.kostya.ticketplatform.common.enums.Role;
 import dev.kostya.ticketplatform.auth.enums.UserStatus;
 import dev.kostya.ticketplatform.auth.exception.EmailAlreadyExistsException;
 import dev.kostya.ticketplatform.auth.exception.InvalidCredentialsException;
@@ -13,7 +13,7 @@ import dev.kostya.ticketplatform.auth.mapper.UserMapper;
 import dev.kostya.ticketplatform.auth.repositories.UserRepository;
 import dev.kostya.ticketplatform.auth.security.Session;
 import dev.kostya.ticketplatform.auth.security.Tokens;
-import dev.kostya.ticketplatform.auth.security.UserPrincipal;
+import dev.kostya.ticketplatform.auth.security.AuthUserPrincipal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -146,7 +146,7 @@ public class AuthServiceImpl implements AuthService {
         User user = repository.findById(userId)
                 .orElseThrow(InvalidCredentialsException::new);
 
-        UserPrincipal principal = authenticate(user);
+        AuthUserPrincipal principal = authenticate(user);
         UUID newJti = sessionService.rotateJTI(sessionId);
 
         return jwtService.generateTokenPair(
@@ -170,7 +170,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private Tokens createSessionWithTokens(User saved) {
-        UserPrincipal principal = authenticate(saved);
+        AuthUserPrincipal principal = authenticate(saved);
         Session session = sessionService.createSession(principal);
 
         return jwtService.generateTokenPair(
@@ -180,8 +180,8 @@ public class AuthServiceImpl implements AuthService {
         );
     }
 
-    private UserPrincipal authenticate(User user) {
-        UserPrincipal principal = mapper.toPrincipal(user);
+    private AuthUserPrincipal authenticate(User user) {
+        AuthUserPrincipal principal = mapper.toPrincipal(user);
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(
                         principal,

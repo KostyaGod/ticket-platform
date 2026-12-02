@@ -1,4 +1,4 @@
-package dev.kostya.ticketplatform.auth.security;
+package dev.kostya.ticketplatform.auth.config;
 
 import lombok.Getter;
 import lombok.Setter;

@@ -2,18 +2,21 @@ package dev.kostya.ticketplatform.auth.repositories;
 
 import dev.kostya.ticketplatform.auth.dto.response.SessionResponse;
 import dev.kostya.ticketplatform.auth.exception.SessionNotFoundException;
-import dev.kostya.ticketplatform.auth.security.JwtProperties;
+import dev.kostya.ticketplatform.auth.config.JwtProperties;
 import dev.kostya.ticketplatform.auth.security.Session;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.data.redis.core.RedisCallback;
-import org.springframework.data.redis.core.SessionCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.time.Duration;
 import java.util.*;
 import java.util.stream.Collectors;
+
+// Добавить expiredAt user:{userId} и при создании сессии/обновлении
+// ttl проверять условие: если user:{userId}:ttl < newTtl ->
+// {userId}:newTtl + 240сек(примерно)
 
 /**
  * Репозиторий для управления пользовательскими сессиями в хранилище Redis.

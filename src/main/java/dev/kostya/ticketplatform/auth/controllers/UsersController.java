@@ -5,7 +5,7 @@ import dev.kostya.ticketplatform.auth.dto.response.UserPageResponse;
 import dev.kostya.ticketplatform.auth.dto.response.UserResponse;
 import dev.kostya.ticketplatform.auth.enums.UserStatus;
 import dev.kostya.ticketplatform.auth.exception.AdminSelfModificationException;
-import dev.kostya.ticketplatform.auth.security.UserPrincipal;
+import dev.kostya.ticketplatform.common.security.UserPrincipal;
 import dev.kostya.ticketplatform.auth.services.SessionService;
 import dev.kostya.ticketplatform.auth.services.UserService;
 import dev.kostya.ticketplatform.common.dto.response.ErrorResponse;
