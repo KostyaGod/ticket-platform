@@ -42,6 +42,7 @@ public class EventServiceImpl implements EventService {
     private final EventSessionEventPublisher sessionEventPublisher;
     private final EventMapper eventMapper;
 
+    @Transactional(readOnly = true)
     @Override
     public PageModel<EventCatalogResponse> getCatalog(
             Long cityId,
@@ -58,6 +59,7 @@ public class EventServiceImpl implements EventService {
         return new PageModel<>( page );
     }
 
+    @Transactional(readOnly = true)
     @Override
     public PageModel<EntityReference<Event>> getReferences(
             String nameFilter,
@@ -69,11 +71,13 @@ public class EventServiceImpl implements EventService {
         return new PageModel<>( page );
     }
 
+    @Transactional(readOnly = true)
     @Override
     public EventDetailsResponse getDetails(Long eventId) {
         return this.getDetails( eventId, null );
     }
 
+    @Transactional(readOnly = true)
     @Override
     public EventDetailsResponse getDetails(
             Long eventId,
@@ -89,6 +93,7 @@ public class EventServiceImpl implements EventService {
         return eventMapper.toDetailsResponse( event );
     }
 
+    @Transactional(readOnly = true)
     @Override
     public PageModel<EventDetailsResponse> getEvents(
             EventFilter filter,
@@ -118,6 +123,10 @@ public class EventServiceImpl implements EventService {
 
         String oldName = event.getName();
         eventMapper.updateEntityFromDto( request, event );
+
+        if (event.isDeleted()) {
+            return eventMapper.toDetailsResponse( event );
+        }
 
         if (!Objects.equals(oldName, event.getName())) {
             sessionRepository.findAllActiveByEventIdWithDetails( id )
@@ -196,6 +205,7 @@ public class EventServiceImpl implements EventService {
         sessionEventPublisher.publishSessionUpdated(
                 EventSessionUpdatedEvent.of(
                         session.getId(),
+                        session.getOrganizationId(),
                         session.getVenue().getId(),
                         session.getEvent().getName(),
                         session.getVenue().getName(),

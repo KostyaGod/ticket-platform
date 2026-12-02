@@ -4,6 +4,7 @@ import java.time.Instant;
 
 public record SessionInfoDto(
         Long sessionId,
+        Long organizationId,
         Long venueId,
         Long hallId,
         String eventName,

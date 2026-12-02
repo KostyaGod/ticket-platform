@@ -69,6 +69,7 @@ public interface EventSessionRepository
         Long getOrganizationId();
         EventSessionStatus getEventStatus();
         Instant getSalesStartAt();
+        Instant getSalesEndAt();
         Instant getStartAt();
         Instant getEndAt();
 
@@ -96,6 +97,7 @@ public interface EventSessionRepository
                 p.getOrganizationId(),
                 p.getEventStatus(),
                 p.getSalesStartAt(),
+                p.getSalesEndAt(),
                 p.getStartAt(),
                 p.getEndAt(),
                 new EntityMetadata<>(
@@ -111,10 +113,95 @@ public interface EventSessionRepository
     boolean existsByEventIdAndDeletedAtIsNull(Long eventId);
 
     @Query("""
+        SELECT s FROM EventSession s
+        JOIN FETCH s.event
+        JOIN FETCH s.venue
+        JOIN FETCH s.hall
+        JOIN FETCH s.city
+        WHERE s.id = :id
+        """)
+    Optional<EventSession> findByIdWithDetails(@Param("id") Long id);
+
+    @Query("""
+        SELECT COUNT(s) > 0
+        FROM EventSession s
+        WHERE s.hall.id = :hallId
+          AND s.deletedAt IS NULL
+          AND s.eventStatus <> dev.kostya.ticketplatform.event.enums.EventSessionStatus.CANCELLED
+          AND s.startAt < :endAt
+          AND s.endAt > :startAt
+        """)
+    boolean existsOverlappingSession(
+            @Param("hallId") Long hallId,
+            @Param("startAt") Instant startAt,
+            @Param("endAt") Instant endAt
+    );
+
+    @Query("""
+        SELECT COUNT(s) > 0
+        FROM EventSession s
+        WHERE s.hall.id = :hallId
+          AND s.id <> :excludeId
+          AND s.deletedAt IS NULL
+          AND s.eventStatus <> dev.kostya.ticketplatform.event.enums.EventSessionStatus.CANCELLED
+          AND s.startAt < :endAt
+          AND s.endAt > :startAt
+        """)
+    boolean existsOverlappingSessionExcludingId(
+            @Param("hallId") Long hallId,
+            @Param("excludeId") Long excludeId,
+            @Param("startAt") Instant startAt,
+            @Param("endAt") Instant endAt
+    );
+
+    @Query("""
         SELECT s.startAt
         FROM EventSession s
         WHERE s.event.id = :eventId
-          AND s.deletedAt IS null
+          AND s.deletedAt IS NULL
+          AND s.status = dev.kostya.ticketplatform.common.enums.EntityStatus.ACTIVE
+          AND s.eventStatus = dev.kostya.ticketplatform.event.enums.EventSessionStatus.SCHEDULED
+        ORDER BY s.startAt ASC
+        """)
+    List<Instant> findStartTimesByEventId(@Param("eventId") Long eventId);
+
+    @Query("""
+        SELECT s.startAt
+        FROM EventSession s
+        WHERE s.event.id = :eventId
+          AND s.deletedAt IS NULL
+          AND s.status = dev.kostya.ticketplatform.common.enums.EntityStatus.ACTIVE
+          AND s.eventStatus = dev.kostya.ticketplatform.event.enums.EventSessionStatus.SCHEDULED
+          AND s.startAt >= :from
+        ORDER BY s.startAt ASC
+        """)
+    List<Instant> findStartTimesByEventIdAndStartAtFrom(
+            @Param("eventId") Long eventId,
+            @Param("from") Instant from
+    );
+
+    @Query("""
+        SELECT s.startAt
+        FROM EventSession s
+        WHERE s.event.id = :eventId
+          AND s.deletedAt IS NULL
+          AND s.status = dev.kostya.ticketplatform.common.enums.EntityStatus.ACTIVE
+          AND s.eventStatus = dev.kostya.ticketplatform.event.enums.EventSessionStatus.SCHEDULED
+          AND s.startAt <= :to
+        ORDER BY s.startAt ASC
+        """)
+    List<Instant> findStartTimesByEventIdAndStartAtTo(
+            @Param("eventId") Long eventId,
+            @Param("to") Instant to
+    );
+
+    @Query("""
+        SELECT s.startAt
+        FROM EventSession s
+        WHERE s.event.id = :eventId
+          AND s.deletedAt IS NULL
+          AND s.status = dev.kostya.ticketplatform.common.enums.EntityStatus.ACTIVE
+          AND s.eventStatus = dev.kostya.ticketplatform.event.enums.EventSessionStatus.SCHEDULED
           AND s.startAt BETWEEN :from AND :to
         ORDER BY s.startAt ASC
         """)
@@ -127,6 +214,7 @@ public interface EventSessionRepository
     @Query("""
         SELECT new dev.kostya.ticketplatform.event.integration.dto.EventSessionSyncDto(
                 s.id,
+                s.organizationId,
                 v.id,
                 h.id,
                 e.name,
@@ -150,6 +238,7 @@ public interface EventSessionRepository
     @Query("""
         SELECT new dev.kostya.ticketplatform.event.integration.dto.EventSessionSyncDto(
                 s.id,
+                s.organizationId,
                 v.id,
                 h.id,
                 e.name,
@@ -203,6 +292,7 @@ public interface EventSessionRepository
     JOIN FETCH s.event
     JOIN FETCH s.venue
     JOIN FETCH s.hall
+    JOIN FETCH s.city
     WHERE s.deletionOperationId = :opId
     """)
     List<EventSession> findAllByDeletionOperationIdWithDetails(@Param("opId") UUID opId);
@@ -221,6 +311,7 @@ public interface EventSessionRepository
     JOIN FETCH s.event
     JOIN FETCH s.venue
     JOIN FETCH s.hall
+    JOIN FETCH s.city
     WHERE s.hall.id = :hallId AND s.deletionOperationId = :opId
     """)
     List<EventSession> findAllByHallIdAndDeletionOperationIdWithDetails(

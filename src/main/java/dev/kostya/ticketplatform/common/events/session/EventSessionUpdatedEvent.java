@@ -8,6 +8,7 @@ import java.util.UUID;
 public record EventSessionUpdatedEvent(
         UUID eventId,
         Long eventSessionId,
+        Long organizationId,
         Long venueId,
         String eventName,
         String venueName,
@@ -20,6 +21,7 @@ public record EventSessionUpdatedEvent(
 ) implements DomainEvent {
     public static EventSessionUpdatedEvent of(
             Long eventSessionId,
+            Long organizationId,
             Long venueId,
             String eventName,
             String venueName,
@@ -32,6 +34,7 @@ public record EventSessionUpdatedEvent(
         return new EventSessionUpdatedEvent(
                 UUID.randomUUID(),
                 eventSessionId,
+                organizationId,
                 venueId,
                 eventName,
                 venueName,

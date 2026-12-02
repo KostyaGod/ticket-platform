@@ -21,6 +21,9 @@ public class OrderSessionSnapshot extends AbstractSyncEntity implements Persista
     @Column(name = "session_id")
     private Long id;
 
+    @Column(name = "organization_id", nullable = false)
+    private Long organizationId;
+
     @Column(name = "venue_id", nullable = false)
     private Long venueId;
 
@@ -51,6 +54,7 @@ public class OrderSessionSnapshot extends AbstractSyncEntity implements Persista
     public static OrderSessionSnapshot from(SessionInfoDto dto) {
         OrderSessionSnapshot snapshot = new OrderSessionSnapshot();
         snapshot.setId( dto.sessionId() );
+        snapshot.setOrganizationId( dto.organizationId() );
         snapshot.setVenueId( dto.venueId() );
         snapshot.setEventName( dto.eventName() );
         snapshot.setVenueName( dto.venueName() );
@@ -64,6 +68,7 @@ public class OrderSessionSnapshot extends AbstractSyncEntity implements Persista
     }
 
     public void applyUpdate(EventSessionUpdatedEvent event) {
+        this.organizationId = event.organizationId();
         this.venueId = event.venueId();
         this.eventName = event.eventName();
         this.venueName = event.venueName();
