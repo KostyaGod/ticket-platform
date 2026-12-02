@@ -1,6 +1,5 @@
 package dev.kostya.ticketplatform.auth.repositories;
 
-import dev.kostya.ticketplatform.common.enums.Permission;
 import dev.kostya.ticketplatform.common.enums.Role;
 import dev.kostya.ticketplatform.common.security.AccessScope;
 import dev.kostya.ticketplatform.common.security.StaffAccessSnapshot;

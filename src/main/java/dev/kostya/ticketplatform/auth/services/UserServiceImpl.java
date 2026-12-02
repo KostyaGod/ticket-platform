@@ -6,6 +6,7 @@ import dev.kostya.ticketplatform.auth.dto.response.UserPageResponse;
 import dev.kostya.ticketplatform.auth.dto.response.UserResponse;
 import dev.kostya.ticketplatform.auth.entity.User;
 import dev.kostya.ticketplatform.auth.enums.UserStatus;
+import dev.kostya.ticketplatform.auth.events.UserDomainEvent;
 import dev.kostya.ticketplatform.auth.exception.*;
 import dev.kostya.ticketplatform.auth.mapper.UserMapper;
 import dev.kostya.ticketplatform.auth.repositories.ScopeRepository;
@@ -13,13 +14,17 @@ import dev.kostya.ticketplatform.auth.repositories.UserRepository;
 import dev.kostya.ticketplatform.auth.specifications.UserSpecification;
 import dev.kostya.ticketplatform.common.enums.Role;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -29,14 +34,14 @@ import java.util.UUID;
 public class UserServiceImpl implements UserService {
     private final UserRepository repository;
     private final ScopeRepository scopeRepository;
-    private final StaffAccessService staffAccessService;
-    private final SessionService sessionService;
     private final PasswordEncoder passwordEncoder;
     private final UserMapper mapper;
+    private final ApplicationEventPublisher eventPublisher;
 
+    @Transactional(readOnly = true)
     @Override
     public UserResponse getProfile(Long id) {
-        User user = repository.findById( id )
+        User user = repository.findByIdAndDeletedAtIsNull( id )
                 .orElseThrow( () -> new UserNotFoundException(id) );
 
         return mapper.toResponse( user );
@@ -45,8 +50,8 @@ public class UserServiceImpl implements UserService {
     @Transactional
     @Override
     public UserResponse updateProfile(Long id, UpdateProfileRequest request) {
-        User user = repository.findById( id )
-                        .orElseThrow( () -> new UserNotFoundException(id) );
+        User user = repository.findByIdAndDeletedAtIsNull( id )
+                .orElseThrow( () -> new UserNotFoundException(id) );
 
         validateUniqueness( user, request.username(), request.email() );
 
@@ -54,6 +59,7 @@ public class UserServiceImpl implements UserService {
         return mapper.toResponse( user );
     }
 
+    @Transactional
     @Override
     public UserResponse create(CreateUserRequest request) {
         validateUniqueness( null, request.username(), request.email() );
@@ -76,18 +82,22 @@ public class UserServiceImpl implements UserService {
         User user = repository.findById( id )
                 .orElseThrow( () -> new UserNotFoundException( id ) );
 
-
-        validateUniqueness( user, request.username(), request.email() );
+        if (!user.isDeleted())  {
+            validateUniqueness( user, request.username(), request.email() );
+        }
         Role oldRole = user.getRole();
         UserStatus oldStatus = user.getUserStatus();
 
         mapper.updateEntityFromDto( request, user );
 
+        if (user.isDeleted()) {
+            return mapper.toResponse( user );
+        }
+
         if (oldRole != user.getRole() || oldStatus != user.getUserStatus()) {
-            staffAccessService.invalidateAfterCommit(id);
-            if (user.getUserStatus() == UserStatus.BLOCKED) {
-                sessionService.deleteAllSessions(id);
-            }
+            eventPublisher.publishEvent(
+                    new UserDomainEvent.AccessAttributesChanged( id, user.getUserStatus() )
+            );
         }
 
         return mapper.toResponse( user );
@@ -99,10 +109,16 @@ public class UserServiceImpl implements UserService {
         User user = repository.findById( id )
                 .orElseThrow( () -> new UserNotFoundException( id ) );
 
+        if (user.isDeleted()) {
+            return;
+        }
+
         UUID operationId = user.markDeleted();
-        scopeRepository.softDeleteActiveByUserId(id, operationId, user.getDeletedAt());
-        staffAccessService.invalidateAfterCommit(id);
-        sessionService.deleteAllSessions(id);
+        scopeRepository.softDeleteActiveByUserId( id, operationId, user.getDeletedAt() );
+
+        eventPublisher.publishEvent(
+                new UserDomainEvent.Deleted( id )
+        );
     }
 
     @Transactional
@@ -113,7 +129,7 @@ public class UserServiceImpl implements UserService {
                 request.newPassword()
         )) throw new NewPasswordMatchesOldException();
 
-        User user = repository.findById( id )
+        User user = repository.findByIdAndDeletedAtIsNull( id )
                 .orElseThrow( () -> new UserNotFoundException( id ) );
 
         if (!passwordEncoder.matches(
@@ -128,11 +144,19 @@ public class UserServiceImpl implements UserService {
     @Override
     public void changeStatusById(Long id, UserStatus status) {
         User user = repository.findById( id )
-                .orElseThrow(() -> new UserNotFoundException( id ));
+                .orElseThrow( () -> new UserNotFoundException( id ) );
 
+        UserStatus oldStatus = user.getUserStatus();
         user.setUserStatus( status );
+
+        if (!user.isDeleted() && oldStatus != status) {
+            eventPublisher.publishEvent(
+                    new UserDomainEvent.AccessAttributesChanged( id, user.getUserStatus() )
+            );
+        }
     }
 
+    @Transactional(readOnly = true)
     @Override
     public UserPageResponse getUsers(UserFilter filter, Pageable pageable) {
         Specification<User> spec = UserSpecification.build( filter );
@@ -154,11 +178,13 @@ public class UserServiceImpl implements UserService {
         );
     }
 
+    @Transactional(readOnly = true)
     @Override
     public User findByUsername(String username) {
         return repository.findByUsername( username ).orElse(null);
     }
 
+    @Transactional(readOnly = true)
     @Override
     public User findByEmail(String email) {
         return repository.findByEmail( email ).orElse(null);
@@ -182,11 +208,11 @@ public class UserServiceImpl implements UserService {
 
         UUID operationId = user.restore();
 
-        if (cascade) {
-            // Каскадный вызов микросервисов для восстановления связанных сущностей
-            // В частности Scope Table
+        if (cascade && operationId != null) {
+            scopeRepository.restoreByOperationId( operationId, Instant.now() );
         }
 
+        eventPublisher.publishEvent(new UserDomainEvent.Restored( id ));
         return mapper.toResponse( user );
     }
 

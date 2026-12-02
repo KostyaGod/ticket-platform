@@ -4,6 +4,8 @@ import dev.kostya.ticketplatform.auth.dto.request.OrganizationCreateRequest;
 import dev.kostya.ticketplatform.auth.dto.request.OrganizationUpdateRequest;
 import dev.kostya.ticketplatform.auth.dto.response.OrganizationResponse;
 import dev.kostya.ticketplatform.auth.entity.Organization;
+import dev.kostya.ticketplatform.auth.events.OrganizationUsersAccessChangedEvent;
+import dev.kostya.ticketplatform.auth.integration.VenueOwnershipProvider;
 import dev.kostya.ticketplatform.auth.repositories.OrganizationRepository;
 import dev.kostya.ticketplatform.auth.repositories.ScopeRepository;
 import dev.kostya.ticketplatform.common.dto.base.PageModel;
@@ -14,6 +16,7 @@ import dev.kostya.ticketplatform.common.exception.EntityNotDeletedException;
 import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
 import dev.kostya.ticketplatform.common.security.AccessGuard;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -28,8 +31,9 @@ import java.util.UUID;
 public class OrganizationServiceImpl implements OrganizationService {
     private final OrganizationRepository organizationRepository;
     private final ScopeRepository scopeRepository;
-    private final StaffAccessService staffAccessService;
+    private final ApplicationEventPublisher eventPublisher;
     private final AccessGuard accessGuard;
+    private final VenueOwnershipProvider venueOwnershipProvider;
 
     @Override
     @Transactional(readOnly = true)
@@ -67,11 +71,11 @@ public class OrganizationServiceImpl implements OrganizationService {
     @Override
     @Transactional
     public OrganizationResponse update(Long id, OrganizationUpdateRequest request) {
-        Organization org = organizationRepository.findByIdAndDeletedAtIsNull(id)
+        Organization org = organizationRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Organization", id));
 
         if (request.name() != null) {
-            if (organizationRepository.existsByNameIgnoreCaseAndDeletedAtIsNullAndIdNot(request.name(), id)) {
+            if (!org.isDeleted() && organizationRepository.existsByNameIgnoreCaseAndDeletedAtIsNullAndIdNot(request.name(), id)) {
                 throw new ConflictException("Organization with name '" + request.name() + "' already exists");
             }
             org.setName(request.name());
@@ -85,9 +89,14 @@ public class OrganizationServiceImpl implements OrganizationService {
             org.setStatus(request.status());
         }
 
+        if (org.isDeleted()) {
+            return OrganizationResponse.from(org);
+        }
+
         if (oldStatus != org.getStatus()) {
             List<Long> affectedUsers = scopeRepository.findDistinctActiveUserIdsByOrganizationId(id);
-            staffAccessService.invalidateAllAfterCommit(affectedUsers);
+
+            publishUsersAccessChanged( affectedUsers );
         }
 
         return OrganizationResponse.from(org);
@@ -103,6 +112,12 @@ public class OrganizationServiceImpl implements OrganizationService {
             return;
         }
 
+        if (venueOwnershipProvider.hasActiveVenues(id)) {
+            throw new ConflictException(
+                    "Organization " + id + " has active venues and cannot be deleted."
+            );
+        }
+
         if (!cascade && scopeRepository.existsByOrganizationIdAndDeletedAtIsNull(id)) {
             throw new ConflictException(
                     "Organization " + id + " has active staff scopes. Use cascade=true to delete."
@@ -116,7 +131,7 @@ public class OrganizationServiceImpl implements OrganizationService {
             scopeRepository.softDeleteActiveByOrganizationId(id, opId, org.getDeletedAt());
         }
 
-        staffAccessService.invalidateAllAfterCommit(affectedUsers);
+        publishUsersAccessChanged( affectedUsers );
     }
 
     @Override
@@ -129,17 +144,29 @@ public class OrganizationServiceImpl implements OrganizationService {
             throw new EntityNotDeletedException("Organization", id);
         }
 
-        UUID opId = org.restore();
-
-        if (cascade && opId != null) {
-            List<Long> affectedUsers = scopeRepository.findDistinctUserIdsByDeletionOperationId(opId);
-            scopeRepository.restoreByOperationId(opId, Instant.now());
-            staffAccessService.invalidateAllAfterCommit(affectedUsers);
-        } else {
-            List<Long> activeUsers = scopeRepository.findDistinctActiveUserIdsByOrganizationId(id);
-            staffAccessService.invalidateAllAfterCommit(activeUsers);
+        if (organizationRepository.existsByNameIgnoreCaseAndDeletedAtIsNull(org.getName())) {
+            throw new ConflictException("Organization with name '" + org.getName() + "' already exists");
         }
 
+        UUID opId = org.restore();
+        List<Long> affectedUsers;
+
+        if (cascade && opId != null) {
+            affectedUsers = scopeRepository.findDistinctUserIdsByDeletionOperationId(opId);
+            scopeRepository.restoreByOperationId(opId, Instant.now());
+        } else {
+            affectedUsers = scopeRepository.findDistinctActiveUserIdsByOrganizationId(id);
+        }
+
+        publishUsersAccessChanged( affectedUsers );
         return OrganizationResponse.from(org);
+    }
+
+    private void publishUsersAccessChanged(List<Long> userIds) {
+        if (!userIds.isEmpty()) {
+            eventPublisher.publishEvent(
+                    new OrganizationUsersAccessChangedEvent( userIds )
+            );
+        }
     }
 }

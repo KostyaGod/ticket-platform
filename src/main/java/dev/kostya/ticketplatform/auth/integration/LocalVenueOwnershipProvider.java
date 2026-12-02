@@ -18,4 +18,9 @@ public class LocalVenueOwnershipProvider implements VenueOwnershipProvider {
                 .filter( v -> !v.isDeleted() )
                 .map( Venue::getOrganizationId );
     }
+
+    @Override
+    public boolean hasActiveVenues(Long organizationId) {
+        return venueRepository.existsByOrganizationIdAndDeletedAtIsNull( organizationId );
+    }
 }

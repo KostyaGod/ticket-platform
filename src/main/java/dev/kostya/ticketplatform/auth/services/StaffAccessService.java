@@ -1,8 +1,6 @@
 package dev.kostya.ticketplatform.auth.services;
 
 import dev.kostya.ticketplatform.auth.repositories.RedisStaffAccessCache;
-import dev.kostya.ticketplatform.auth.repositories.ScopeRepository;
-import dev.kostya.ticketplatform.auth.repositories.UserRepository;
 import dev.kostya.ticketplatform.common.security.StaffAccessSnapshot;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,10 +32,33 @@ public class StaffAccessService {
         return snapshot;
     }
 
+    public void invalidate(Long userId) {
+        tryInvalidate(() -> accessCache.evict( userId ));
+    }
+
+    public void invalidateAll(Collection<Long> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return;
+        }
+        Set<Long> copy = Set.copyOf(userIds);
+        tryInvalidate(() -> accessCache.evictAll( copy ));
+    }
+
+    private void tryInvalidate(Runnable action) {
+        try {
+            action.run();
+        } catch (Exception ex) {
+            log.warn("Failed to invalidate staff access cache: {}",
+                    ex.getMessage(), ex);
+        }
+    }
+
+    @Deprecated
     public void invalidateAfterCommit(Long userId) {
         runAfterCommit(() -> accessCache.evict( userId ));
     }
 
+    @Deprecated
     public void invalidateAllAfterCommit(Collection<Long> userIds) {
         if (userIds == null || userIds.isEmpty()) {
             return;
@@ -49,6 +70,7 @@ public class StaffAccessService {
     /**
      * Откладывает очистку Redis до момента, пока изменения точно не зафиксированы в PostgreSQL
      */
+    @Deprecated
     private void runAfterCommit(Runnable action) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

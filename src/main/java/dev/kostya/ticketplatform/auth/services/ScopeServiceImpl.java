@@ -5,6 +5,8 @@ import dev.kostya.ticketplatform.auth.dto.response.ScopeResponse;
 import dev.kostya.ticketplatform.auth.entity.Organization;
 import dev.kostya.ticketplatform.auth.entity.Scope;
 import dev.kostya.ticketplatform.auth.entity.User;
+import dev.kostya.ticketplatform.auth.events.ScopeDomainEvent;
+import dev.kostya.ticketplatform.auth.events.UserDomainEvent;
 import dev.kostya.ticketplatform.auth.integration.VenueOwnershipProvider;
 import dev.kostya.ticketplatform.auth.repositories.OrganizationRepository;
 import dev.kostya.ticketplatform.auth.repositories.ScopeRepository;
@@ -15,6 +17,7 @@ import dev.kostya.ticketplatform.common.exception.BadRequestException;
 import dev.kostya.ticketplatform.common.exception.ConflictException;
 import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,12 +27,11 @@ import java.util.Objects;
 @Service
 @RequiredArgsConstructor
 public class ScopeServiceImpl implements ScopeService {
-
     private final ScopeRepository scopeRepository;
     private final UserRepository userRepository;
     private final OrganizationRepository organizationRepository;
     private final VenueOwnershipProvider venueOwnershipProvider;
-    private final StaffAccessService staffAccessService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional(readOnly = true)
@@ -74,7 +76,10 @@ public class ScopeServiceImpl implements ScopeService {
         scope.setScopedRole(request.scopedRole());
 
         Scope saved = scopeRepository.save(scope);
-        staffAccessService.invalidateAfterCommit(userId);
+
+        eventPublisher.publishEvent(
+                new ScopeDomainEvent.Assigned( userId )
+        );
 
         return ScopeResponse.from(saved);
     }
@@ -90,7 +95,10 @@ public class ScopeServiceImpl implements ScopeService {
         }
 
         scope.markDeleted();
-        staffAccessService.invalidateAfterCommit(userId);
+
+        eventPublisher.publishEvent(
+                new ScopeDomainEvent.Revoked( userId )
+        );
     }
 
     private void validateAssignmentRules(Role userRole, ScopedRole scopedRole, Long venueId) {

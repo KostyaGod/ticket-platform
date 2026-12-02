@@ -6,7 +6,6 @@ import dev.kostya.ticketplatform.auth.dto.response.UserResponse;
 import dev.kostya.ticketplatform.auth.enums.UserStatus;
 import dev.kostya.ticketplatform.auth.exception.AdminSelfModificationException;
 import dev.kostya.ticketplatform.common.security.UserPrincipal;
-import dev.kostya.ticketplatform.auth.services.SessionService;
 import dev.kostya.ticketplatform.auth.services.UserService;
 import dev.kostya.ticketplatform.common.dto.response.ErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -32,7 +31,6 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class UsersController {
     private final UserService userService;
-    private final SessionService sessionService;
 
     @Operation(
             summary = "Получение профиля текущего пользователя",
@@ -90,7 +88,6 @@ public class UsersController {
             @AuthenticationPrincipal UserPrincipal principal
     ) {
         userService.deleteById(principal.getId());
-        sessionService.deleteAllSessions(principal.getId());
     }
 
     @Operation(
@@ -99,7 +96,7 @@ public class UsersController {
     )
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Пользователь успешно удален"),
-            @ApiResponse(responseCode = "403", description = "Недостаточно прав (требуется ADMIN)",
+            @ApiResponse(responseCode = "403", description = "Недостаточно прав (требуется ADMIN) или попытка удалить самого себя",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "Пользователь не найден",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
@@ -108,11 +105,14 @@ public class UsersController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteProfile(
+            @AuthenticationPrincipal UserPrincipal principal,
             @Parameter(description = "ID пользователя", required = true)
             @PathVariable Long id
     ) {
+        if (principal.getId().equals(id)) {
+            throw new AdminSelfModificationException();
+        }
         userService.deleteById(id);
-        sessionService.deleteAllSessions(id);
     }
 
     @Operation(
