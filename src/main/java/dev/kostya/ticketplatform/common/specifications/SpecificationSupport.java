@@ -214,7 +214,7 @@ public final class SpecificationSupport {
             EntityMetadataFilter filter
     ) {
         if (filter == null) {
-            return Specification.unrestricted();
+            return filterByDeleted(null);
         }
 
         Specification<T> specification = Specification.allOf(
