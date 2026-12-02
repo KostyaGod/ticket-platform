@@ -1,19 +1,23 @@
 package dev.kostya.ticketplatform.event.entity;
 
+import dev.kostya.ticketplatform.common.entity.AbstractSyncEntity;
 import dev.kostya.ticketplatform.common.entity.IdentifiableAndNamed;
+import dev.kostya.ticketplatform.common.entity.SoftDeletable;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.springframework.data.domain.Persistable;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 @Entity
 @Table(name = "venue_snapshot")
 @Getter @Setter
 @NoArgsConstructor
-public class VenueSnapshot implements Persistable<Long>, IdentifiableAndNamed {
+public class VenueSnapshot extends AbstractSyncEntity implements Persistable<Long>, IdentifiableAndNamed, SoftDeletable {
     @Id
     @Column(name = "venue_id")
     private Long id;
@@ -25,8 +29,14 @@ public class VenueSnapshot implements Persistable<Long>, IdentifiableAndNamed {
     @JoinColumn(name = "city_id", nullable = false)
     private CitySnapshot city;
 
-    @OneToMany(mappedBy = "venue")
+        @OneToMany(mappedBy = "venue")
     private List<HallSnapshot> halls;
+
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
+    @Column(name = "deletion_operation_id")
+    private UUID deletionOperationId;
 
     @Transient
     private boolean isNew = true;
@@ -60,5 +70,31 @@ public class VenueSnapshot implements Persistable<Long>, IdentifiableAndNamed {
     @PostPersist
     void markNotNew() {
         this.isNew = false;
+    }
+
+    @Override
+    public boolean isDeleted() {
+        return this.deletedAt != null;
+    }
+
+    @Override
+    public void markDeleted(UUID operationId) {
+        this.deletedAt = Instant.now();
+        this.deletionOperationId = operationId;
+    }
+
+    @Override
+    public UUID markDeleted() {
+        UUID operationId = UUID.randomUUID();
+        markDeleted(operationId);
+        return operationId;
+    }
+
+    @Override
+    public UUID restore() {
+        UUID operationId = this.deletionOperationId;
+        this.deletedAt = null;
+        this.deletionOperationId = null;
+        return operationId;
     }
 }

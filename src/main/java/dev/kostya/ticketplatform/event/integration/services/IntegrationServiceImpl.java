@@ -19,7 +19,6 @@ public class IntegrationServiceImpl implements IntegrationService {
 
     private final InfrastructureSnapshotService infrastructureService;
     private final InfrastructureDataProvider dataProvider;
-    private final EventSessionRepository sessionRepository;
 
     @Override
     @Transactional

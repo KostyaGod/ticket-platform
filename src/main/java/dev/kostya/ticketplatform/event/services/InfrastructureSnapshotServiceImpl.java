@@ -1,10 +1,16 @@
 package dev.kostya.ticketplatform.event.services;
 
+import dev.kostya.ticketplatform.common.events.infrastructure.*;
+import dev.kostya.ticketplatform.common.events.session.EventSessionUpdatedEvent;
 import dev.kostya.ticketplatform.event.entity.CitySnapshot;
+import dev.kostya.ticketplatform.event.entity.EventSession;
 import dev.kostya.ticketplatform.event.entity.HallSnapshot;
 import dev.kostya.ticketplatform.event.entity.VenueSnapshot;
+import dev.kostya.ticketplatform.event.enums.EventSessionStatus;
+import dev.kostya.ticketplatform.event.events.EventSessionEventPublisher;
 import dev.kostya.ticketplatform.event.mapper.SyncMapper;
 import dev.kostya.ticketplatform.event.repositories.CitySnapshotRepository;
+import dev.kostya.ticketplatform.event.repositories.EventSessionRepository;
 import dev.kostya.ticketplatform.event.repositories.HallSnapshotRepository;
 import dev.kostya.ticketplatform.event.repositories.VenueSnapshotRepository;
 import dev.kostya.ticketplatform.event.integration.dto.CitySnapshotDto;
@@ -13,10 +19,15 @@ import dev.kostya.ticketplatform.event.integration.dto.VenueSnapshotDto;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -26,131 +37,236 @@ public class InfrastructureSnapshotServiceImpl implements InfrastructureSnapshot
     private final CitySnapshotRepository cityRepository;
     private final VenueSnapshotRepository venueRepository;
     private final HallSnapshotRepository hallRepository;
+    private final EventSessionRepository eventSessionRepository;
+    private final EventSessionEventPublisher sessionEventPublisher;
     private final SyncMapper syncMapper;
 
     @PersistenceContext
     private final EntityManager entityManager;
+    private final JdbcTemplate jdbcTemplate;
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Override
+    public void upsertCitySnapshot(CitySyncedEvent event) {
+        CitySnapshot city = cityRepository.findById( event.cityId() )
+                .orElse(null);
+        if (city != null && city.getSyncedAt() != null
+                && event.occurredAt().isBefore( city.getSyncedAt() )) {
+            return;
+        }
+
+        if (city == null) {
+            city = new CitySnapshot( event.cityId(), event.name() );
+        } else {
+            city.setName( event.name() );
+        }
+        city.setSyncedAt( event.occurredAt() );
+        cityRepository.save( city );
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Override
+    public void upsertVenueSnapshot(VenueSyncedEvent event) {
+        VenueSnapshot venue = venueRepository.findById( event.venueId() )
+                .orElse(null);
+        if (venue != null && venue.getSyncedAt() != null
+                && event.occurredAt().isBefore( venue.getSyncedAt() )) {
+            return;
+        }
+
+        boolean nameChanged = venue != null
+                && !Objects.equals( venue.getName(), event.name() );
+        CitySnapshot cityRef = entityManager
+                .getReference( CitySnapshot.class, event.cityId() );
+
+        if (venue == null) {
+            venue = new VenueSnapshot( event.venueId(), event.name(), cityRef );
+        } else {
+            venue.setName( event.name() );
+            venue.setCity( cityRef );
+        }
+        venue.setSyncedAt( event.occurredAt() );
+        venueRepository.save( venue );
+
+        if (nameChanged) {
+            eventSessionRepository.findAllActiveByVenueIdWithDetails( event.venueId() )
+                    .forEach(this::publishSessionEvent);
+        }
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Override
+    public void upsertHallSnapshot(HallSyncedEvent event) {
+        HallSnapshot hall = hallRepository.findById( event.hallId() )
+                .orElse(null);
+        if (hall != null && hall.getSyncedAt() != null
+                && event.occurredAt().isBefore( hall.getSyncedAt() )) {
+            return;
+        }
+
+        boolean nameChanged = hall != null
+                && !Objects.equals( hall.getName(), event.name() );
+        VenueSnapshot venueRef = entityManager
+                .getReference( VenueSnapshot.class, event.venueId() );
+
+        if (hall == null) {
+            hall = new HallSnapshot( event.hallId(), event.name(), venueRef );
+        } else {
+            hall.setName( event.name() );
+            hall.setVenue( venueRef );
+        }
+        hall.setSyncedAt( event.occurredAt() );
+        hallRepository.save( hall) ;
+
+        if (nameChanged) {
+            eventSessionRepository.findAllActiveByHallIdWithDetails( event.hallId() )
+                    .forEach(this::publishSessionEvent);
+        }
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Override
+    public void handleEntityDeleted(InfrastructureEntityDeletedEvent event) {
+        UUID opId = event.deletionOperationId();
+        Instant now = Instant.now();
+
+        switch (event.entityType()) {
+            case CITY -> cityRepository.softDeleteById( event.entityId(), opId, now );
+            case VENUE -> venueRepository.softDeleteById( event.entityId(), opId, now );
+            case HALL -> {
+                hallRepository.softDeleteById( event.entityId(), opId, now );
+                List<EventSession> activeSessions =
+                        eventSessionRepository.findAllActiveByHallIdWithDetails(event.entityId());
+
+                for (EventSession session : activeSessions) {
+                    session.markDeleted(opId);
+                    publishSessionEvent(session, false); // закрываем продажи в OrderSessionSnapshot
+                }
+            }
+        }
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Override
+    public void handleEntityRestored(InfrastructureEntityRestoredEvent event) {
+        UUID opId = event.deletionOperationId();
+        Instant now = Instant.now();
+
+        switch (event.entityType()) {
+            case CITY -> cityRepository.restoreById( event.entityId(), now );
+            case VENUE -> venueRepository.restoreById( event.entityId(), now );
+            case HALL -> {
+                hallRepository.restoreById( event.entityId(), now );
+                if (opId == null) {
+                    return;
+                }
+
+                List<EventSession> sessions = eventSessionRepository
+                        .findAllByHallIdAndDeletionOperationIdWithDetails(event.entityId(), opId);
+
+                for (EventSession session : sessions) {
+                    if (session.getEvent().isDeleted()) {
+                        continue;
+                    }
+                    session.restore();
+                    publishSessionEvent(session);
+                }
+            }
+        }
+    }
+
+    private void publishSessionEvent(EventSession s) {
+        boolean scheduled = !s.isDeleted() && s.getEventStatus() == EventSessionStatus.SCHEDULED;
+        publishSessionEvent( s, scheduled );
+    }
+
+    private void publishSessionEvent(EventSession s, Boolean scheduled) {
+        sessionEventPublisher.publishSessionUpdated(
+                EventSessionUpdatedEvent.of(
+                        s.getId(),
+                        s.getVenue().getId(),
+                        s.getEvent().getName(),
+                        s.getVenue().getName(),
+                        s.getHall().getName(),
+                        scheduled,
+                        s.getSalesStartAt(),
+                        s.getSalesEndAt(),
+                        s.getStartAt()
+                )
+        );
+    }
 
     @Override
     public void saveAllCitiesByDto(List<CitySnapshotDto> cities) {
-        List<CitySnapshot> citySnapshots = cities.stream()
-                .map(syncMapper::fromDto)
-                .toList();
+        if (cities.isEmpty()) return;
 
-        cityRepository.saveAll(citySnapshots);
+        Timestamp now = Timestamp.from(Instant.now());
+
+        jdbcTemplate.batchUpdate("""
+                INSERT INTO city_snapshot (city_id, city_name, deleted_at, deletion_operation_id, synced_at)
+                VALUES (?, ?, NULL, NULL, ?)
+                ON CONFLICT (city_id) DO UPDATE SET
+                    city_name = EXCLUDED.city_name,
+                    synced_at = EXCLUDED.synced_at
+                WHERE city_snapshot.synced_at <= EXCLUDED.synced_at
+                """,
+                cities,
+                500,
+                (ps, dto) -> {
+                    ps.setLong(1, dto.id());
+                    ps.setString(2, dto.name());
+                    ps.setTimestamp(3, now);
+                }
+        );
     }
 
     @Override
     public void saveAllVenuesByDto(List<VenueSnapshotDto> venues) {
-        List<VenueSnapshot> venueSnapshots = venues.stream()
-                .map(dto -> syncMapper.fromDto(dto, entityManager))
-                .toList();
+        if (venues.isEmpty()) return;
+        Timestamp now = Timestamp.from(Instant.now());
 
-        venueRepository.saveAll(venueSnapshots);
+        jdbcTemplate.batchUpdate("""
+                INSERT INTO venue_snapshot (venue_id, city_id, venue_name, deleted_at, deletion_operation_id, synced_at)
+                VALUES (?, ?, ?, NULL, NULL, ?)
+                ON CONFLICT (venue_id) DO UPDATE SET
+                    city_id = EXCLUDED.city_id,
+                    venue_name = EXCLUDED.venue_name,
+                    synced_at = EXCLUDED.synced_at
+                WHERE venue_snapshot.synced_at <= EXCLUDED.synced_at
+                """,
+                venues,
+                500,
+                (ps, dto) -> {
+                    ps.setLong(1, dto.id());
+                    ps.setLong(2, dto.cityId());
+                    ps.setString(3, dto.name());
+                    ps.setTimestamp(4, now);
+                }
+        );
     }
 
     @Override
     public void saveAllHallsByDto(List<HallSnapshotDto> halls) {
-        List<HallSnapshot> hallSnapshots = halls.stream()
-                .map(dto -> syncMapper.fromDto(dto, entityManager))
-                .toList();
+        if (halls.isEmpty()) return;
+        Timestamp now = Timestamp.from(Instant.now());
 
-        hallRepository.saveAll(hallSnapshots);
-    }
-
-    @Override
-    public void saveAllCities(List<CitySnapshot> cities) {
-        cityRepository.saveAll(cities);
-    }
-
-    @Override
-    public void saveAllVenues(List<VenueSnapshot> venues) {
-        venueRepository.saveAll(venues);
-    }
-
-    @Override
-    public void saveAllHalls(List<HallSnapshot> halls) {
-        hallRepository.saveAll(halls);
-    }
-
-    @Override
-    public void createCitySnapshot(Long cityId, String cityName) {
-        CitySnapshot snapshot = new CitySnapshot(cityId, cityName);
-    }
-
-    @Override
-    public void createVenueSnapshot(Long venueId, String venueName, Long cityId) {
-        CitySnapshot city = cityRepository.findById(cityId)
-                .orElseThrow();
-        VenueSnapshot snapshot = new VenueSnapshot(venueId, venueName, city);
-    }
-
-    @Override
-    public void createHallSnapshot(Long hallId, String hallName, Long venueId) {
-        VenueSnapshot venue = venueRepository.findById(venueId)
-                .orElseThrow();
-        HallSnapshot snapshot = new HallSnapshot(hallId, hallName, venue);
-    }
-
-    @Override
-    public void updateCitySnapshot(Long cityId, String cityName) {
-        CitySnapshot city = cityRepository.findById(cityId)
-                .orElseThrow();
-        city.setName(cityName);
-
-        cityRepository.save(city);
-    }
-
-    @Override
-    public void updateVenueSnapshot(Long venueId, String venueName, Long cityId) {
-        VenueSnapshot venue = venueRepository.findById(venueId)
-                .orElseThrow();
-        venue.setName(venueName);
-        venue.setCity(cityRepository.findById(cityId)
-                .orElseThrow());
-
-        venueRepository.save(venue);
-    }
-
-    @Override
-    public void updateHallSnapshot(Long hallId, String hallName, Long venueId) {
-        HallSnapshot hall = hallRepository.findById(hallId)
-                .orElseThrow();
-        hall.setName(hallName);
-        hall.setVenue(venueRepository.findById(venueId)
-                .orElseThrow());
-
-        hallRepository.save(hall);
-    }
-
-    @Override
-    public void deleteCitySnapshots(Long cityId, UUID deleteOperationId) {
-        if (cityRepository.existsById(cityId)) {
-            // каскадный вызов удаления eventSessions
-            // sessionService.deleteAllByCityId
-
-            cityRepository.deleteById(cityId);
-        }
-    }
-
-    @Override
-    public void deleteVenueCitySnapshots(Long venueId, UUID deleteOperationId) {
-        if (venueRepository.existsById(venueId)) {
-            // каскадный вызов удаления eventSessions
-            // sessionService.deleteAllByVenueId
-
-            venueRepository.deleteById(venueId);
-        }
-    }
-
-    @Override
-    public void deleteHallSnapshots(Long hallId, UUID deleteOperationId) {
-        if (hallRepository.existsById(hallId)) {
-            // каскадный вызов удаления eventSessions
-            // sessionService.deleteAllByHallId
-
-            hallRepository.deleteById(hallId);
-        }
-
+        jdbcTemplate.batchUpdate("""
+                INSERT INTO hall_snapshot (hall_id, venue_id, hall_name, deleted_at, deletion_operation_id, synced_at)
+                VALUES (?, ?, ?, NULL, NULL, ?)
+                ON CONFLICT (hall_id) DO UPDATE SET
+                    venue_id = EXCLUDED.venue_id,
+                    hall_name = EXCLUDED.hall_name,
+                    synced_at = EXCLUDED.synced_at
+                WHERE hall_snapshot.synced_at <= EXCLUDED.synced_at
+                """,
+                halls,
+                500,
+                (ps, dto) -> {
+                    ps.setLong(1, dto.id());
+                    ps.setLong(2, dto.venueId());
+                    ps.setString(3, dto.name());
+                    ps.setTimestamp(4, now);
+                }
+        );
     }
 }

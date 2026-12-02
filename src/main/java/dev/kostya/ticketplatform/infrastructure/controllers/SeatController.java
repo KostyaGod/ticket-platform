@@ -130,7 +130,7 @@ public class SeatController {
 
     @Operation(
             summary = "Обновление параметров места",
-            description = "Изменяет номер ряда, места или тип существующего посадочного места"
+            description = "Изменяет номер ряда, места или тип для существующего посадочного места"
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Место обновлено",

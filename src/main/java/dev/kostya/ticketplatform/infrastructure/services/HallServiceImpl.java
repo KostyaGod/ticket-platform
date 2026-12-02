@@ -1,6 +1,8 @@
 package dev.kostya.ticketplatform.infrastructure.services;
 
 import dev.kostya.ticketplatform.common.dto.base.EntityReference;
+import dev.kostya.ticketplatform.common.events.infrastructure.*;
+import dev.kostya.ticketplatform.common.exception.ConflictException;
 import dev.kostya.ticketplatform.infrastructure.dto.request.HallCreateRequest;
 import dev.kostya.ticketplatform.infrastructure.dto.request.HallFilter;
 import dev.kostya.ticketplatform.infrastructure.dto.request.HallUpdateRequest;
@@ -10,8 +12,10 @@ import dev.kostya.ticketplatform.infrastructure.dto.response.HallWithChildrenRes
 import dev.kostya.ticketplatform.infrastructure.entity.Hall;
 import dev.kostya.ticketplatform.common.exception.EntityNotDeletedException;
 import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
+import dev.kostya.ticketplatform.infrastructure.integration.events.InfrastructureEventPublisher;
 import dev.kostya.ticketplatform.infrastructure.mapper.HallMapper;
 import dev.kostya.ticketplatform.infrastructure.repositories.HallRepository;
+import dev.kostya.ticketplatform.infrastructure.repositories.SeatRepository;
 import dev.kostya.ticketplatform.infrastructure.specifications.HallSpecification;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -20,12 +24,17 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class HallServiceImpl implements HallService {
     private final HallRepository hallRepository;
+    private final SeatRepository seatRepository;
+
+    private final InfrastructureEventPublisher eventPublisher;
     private final HallMapper hallMapper;
 
     @Override
@@ -65,6 +74,10 @@ public class HallServiceImpl implements HallService {
     @Override
     public HallDetailsResponse create(HallCreateRequest request) {
         Hall hall = hallRepository.save( hallMapper.toEntity( request ) );
+        eventPublisher.publishHallSynced(
+                HallSyncedEvent.of( hall.getId(), hall.getVenueId(), hall.getName() )
+        );
+
         return hallMapper.toDetailsResponse( hall );
     }
 
@@ -74,7 +87,16 @@ public class HallServiceImpl implements HallService {
         Hall hall = hallRepository.findById( id )
                 .orElseThrow( () -> new EntityNotFoundException( "Hall", id ) );
 
+        String oldName = hall.getName();
+        Long oldVenueId = hall.getVenueId();
         hallMapper.updateEntityFromDto( request, hall );
+
+        if (!Objects.equals(oldName, hall.getName())
+                ||  !Objects.equals(oldVenueId, hall.getVenueId())) {
+            eventPublisher.publishHallSynced(
+                    HallSyncedEvent.of( hall.getId(), hall.getVenueId(), hall.getName() )
+            );
+        }
 
         return hallMapper.toDetailsResponse( hall );
     }
@@ -85,12 +107,26 @@ public class HallServiceImpl implements HallService {
         Hall hall = hallRepository.findById( id )
                 .orElseThrow( () -> new EntityNotFoundException( "Hall", id ) );
 
+        if (hall.isDeleted()) {
+            return;
+        }
+
+        if (!cascade && seatRepository.existsByHallIdAndDeletedAtIsNull( id )) {
+            throw new ConflictException("Hall " + id + " has active seats. Use cascade=true to delete.");
+        }
+
         UUID operationId = hall.markDeleted();
+        Instant now = Instant.now();
 
         if (cascade) {
-            // Каскадный вызов микросервисов для удаления связанных сущностей
-            // В частности Seat
+            seatRepository.softDeleteActiveByVenueId( id, operationId, now );
         }
+
+        eventPublisher.publishEntityDeleted(
+                InfrastructureEntityDeletedEvent.of(
+                        InfrastructureEntityType.HALL, id, operationId
+                )
+        );
     }
 
     @Transactional
@@ -101,14 +137,23 @@ public class HallServiceImpl implements HallService {
 
         if ( !hall.isDeleted() ) {
             throw new EntityNotDeletedException("Hall", id);
+        } else if ( hall.getVenue().isDeleted() ) {
+            throw new ConflictException("Cannot restore Hall " + id +
+                    " because its associated Venue " + hall.getVenue().getId() + " has been deleted");
         }
 
         UUID operationId = hall.restore();
+        Instant now = Instant.now();
 
-        if (cascade) {
-            // Каскадный вызов микросервисов для восстановления связанных сущностей
-            // В частности Seat
+        if (cascade && operationId != null) {
+            seatRepository.restoreByOperationId( operationId, now );
         }
+
+        eventPublisher.publishEntityRestored(
+                InfrastructureEntityRestoredEvent.of(
+                        InfrastructureEntityType.HALL, id, operationId
+                )
+        );
 
         return hallMapper.toDetailsResponse( hall );
     }

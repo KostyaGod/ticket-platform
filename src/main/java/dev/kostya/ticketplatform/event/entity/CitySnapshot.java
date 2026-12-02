@@ -1,19 +1,23 @@
 package dev.kostya.ticketplatform.event.entity;
 
+import dev.kostya.ticketplatform.common.entity.AbstractSyncEntity;
 import dev.kostya.ticketplatform.common.entity.IdentifiableAndNamed;
+import dev.kostya.ticketplatform.common.entity.SoftDeletable;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.springframework.data.domain.Persistable;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 @Entity
 @Table(name = "city_snapshot")
 @Getter @Setter
 @NoArgsConstructor
-public class CitySnapshot implements Persistable<Long>, IdentifiableAndNamed {
+public class CitySnapshot extends AbstractSyncEntity implements Persistable<Long>, IdentifiableAndNamed, SoftDeletable {
 
     @Id
     @Column(name = "city_id")
@@ -24,6 +28,12 @@ public class CitySnapshot implements Persistable<Long>, IdentifiableAndNamed {
 
     @OneToMany(mappedBy = "city")
     private List<VenueSnapshot> venues;
+
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
+    @Column(name = "deletion_operation_id")
+    private UUID deletionOperationId;
 
     @Transient
     private boolean isNew = true;
@@ -52,5 +62,31 @@ public class CitySnapshot implements Persistable<Long>, IdentifiableAndNamed {
     @PostPersist
     void markNotNew() {
         this.isNew = false;
+    }
+
+    @Override
+    public boolean isDeleted() {
+        return this.deletedAt != null;
+    }
+
+    @Override
+    public void markDeleted(UUID operationId) {
+        this.deletedAt = Instant.now();
+        this.deletionOperationId = operationId;
+    }
+
+    @Override
+    public UUID markDeleted() {
+        UUID operationId = UUID.randomUUID();
+        markDeleted(operationId);
+        return operationId;
+    }
+
+    @Override
+    public UUID restore() {
+        UUID operationId = this.deletionOperationId;
+        this.deletedAt = null;
+        this.deletionOperationId = null;
+        return operationId;
     }
 }
