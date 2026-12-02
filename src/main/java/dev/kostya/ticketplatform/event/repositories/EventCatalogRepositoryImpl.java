@@ -11,7 +11,9 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
+import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -40,6 +42,7 @@ public class EventCatalogRepositoryImpl implements EventCatalogRepository {
             WHERE es.event_id = e.id
               AND es.city_id = :cityId
               AND es.event_status = 'SCHEDULED'
+              AND es.status = 'ACTIVE'
               AND es.start_at > now()
               AND es.deleted_at IS NULL
             ORDER BY es.start_at
@@ -82,12 +85,24 @@ public class EventCatalogRepositoryImpl implements EventCatalogRepository {
                         tuple.get("name", String.class),
                         tuple.get("category", String.class),
                         tuple.get("age_limit", Integer.class),
-                        tuple.get("next_session_start_at", Instant.class)
+                        toInstant(tuple.get("next_session_start_at"))
                 )).toList();
 
         long total = countForCatalog(cityId, filter);
 
         return new PageImpl<>(content, pageable, total);
+    }
+
+    private Instant toInstant(Object value) {
+        return switch (value) {
+            case null -> null;
+            case Instant instant -> instant;
+            case Timestamp timestamp -> timestamp.toInstant();
+            case OffsetDateTime offsetDateTime -> offsetDateTime.toInstant();
+            default -> throw new IllegalStateException(
+                    "Unexpected timestamp type for next_session_start_at: " + value.getClass().getName()
+            );
+        };
     }
 
     private long countForCatalog(
@@ -105,6 +120,7 @@ public class EventCatalogRepositoryImpl implements EventCatalogRepository {
               WHERE es.event_id = e.id
                 AND es.city_id = :cityId
                 AND es.event_status = 'SCHEDULED'
+                AND es.status = 'ACTIVE'
                 AND es.start_at > now()
                 AND es.deleted_at IS NULL
           )
@@ -132,7 +148,7 @@ public class EventCatalogRepositoryImpl implements EventCatalogRepository {
                 sb.append(" AND e.description ILIKE :description ");
             }
             if (filter.ageLimit() != null) {
-                sb.append(" AND e.age_limit = :ageLimit ");
+                sb.append(" AND e.age_limit <= :ageLimit ");
             }
         }
     }

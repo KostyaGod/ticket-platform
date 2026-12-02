@@ -12,7 +12,7 @@ import org.mapstruct.*;
 import java.util.List;
 
 @Mapper(config = CentralMapperConfig.class)
-public interface EventMapper extends CentralMapperConfig {
+public interface EventMapper {
     @Mapping(source = "title", target = "name")
     Event toEntity(EventCreateRequest request);
 
@@ -29,7 +29,6 @@ public interface EventMapper extends CentralMapperConfig {
     Event toEntity(IdentifiableAndNamed dto);
 
     @Mapping(source = "title", target = "name")
-    @Mapping(source = "catalog", target = "category")
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void updateEntityFromDto(EventUpdateRequest request, @MappingTarget Event entity);
 }

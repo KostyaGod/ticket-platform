@@ -9,6 +9,7 @@ public record EventDetailsResponse(
         Long id,
         String title,
         String description,
+        Integer duration,
         String category,
         Integer ageLimit,
         String organizer,

@@ -11,7 +11,6 @@ import dev.kostya.ticketplatform.event.dto.response.EventDetailsResponse;
 import dev.kostya.ticketplatform.event.entity.Event;
 import dev.kostya.ticketplatform.common.enums.DeletedViewFilter;
 import org.springframework.data.domain.Pageable;
-import org.springframework.transaction.annotation.Transactional;
 
 public interface EventService {
     PageModel<EventCatalogResponse> getCatalog(
@@ -33,7 +32,6 @@ public interface EventService {
 
     EventDetailsResponse create(EventCreateRequest request);
 
-    @Transactional
     EventDetailsResponse update(Long id, EventUpdateRequest request);
 
     void delete(Long id, boolean cascade);

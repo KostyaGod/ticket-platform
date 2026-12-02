@@ -128,13 +128,13 @@ public class InfrastructureSnapshotServiceImpl implements InfrastructureSnapshot
     @Override
     public void handleEntityDeleted(InfrastructureEntityDeletedEvent event) {
         UUID opId = event.deletionOperationId();
-        Instant now = Instant.now();
+        Instant occurredAt = event.occurredAt();
 
         switch (event.entityType()) {
-            case CITY -> cityRepository.softDeleteById( event.entityId(), opId, now );
-            case VENUE -> venueRepository.softDeleteById( event.entityId(), opId, now );
+            case CITY -> cityRepository.softDeleteById( event.entityId(), opId, occurredAt );
+            case VENUE -> venueRepository.softDeleteById( event.entityId(), opId, occurredAt );
             case HALL -> {
-                hallRepository.softDeleteById( event.entityId(), opId, now );
+                hallRepository.softDeleteById( event.entityId(), opId, occurredAt );
                 List<EventSession> activeSessions =
                         eventSessionRepository.findAllActiveByHallIdWithDetails(event.entityId());
 
@@ -150,13 +150,13 @@ public class InfrastructureSnapshotServiceImpl implements InfrastructureSnapshot
     @Override
     public void handleEntityRestored(InfrastructureEntityRestoredEvent event) {
         UUID opId = event.deletionOperationId();
-        Instant now = Instant.now();
+        Instant occurredAt = event.occurredAt();
 
         switch (event.entityType()) {
-            case CITY -> cityRepository.restoreById( event.entityId(), now );
-            case VENUE -> venueRepository.restoreById( event.entityId(), now );
+            case CITY -> cityRepository.restoreById( event.entityId(), occurredAt );
+            case VENUE -> venueRepository.restoreById( event.entityId(), occurredAt );
             case HALL -> {
-                hallRepository.restoreById( event.entityId(), now );
+                hallRepository.restoreById( event.entityId(), occurredAt );
                 if (opId == null) {
                     return;
                 }
@@ -184,6 +184,7 @@ public class InfrastructureSnapshotServiceImpl implements InfrastructureSnapshot
         sessionEventPublisher.publishSessionUpdated(
                 EventSessionUpdatedEvent.of(
                         s.getId(),
+                        s.getOrganizationId(),
                         s.getVenue().getId(),
                         s.getEvent().getName(),
                         s.getVenue().getName(),

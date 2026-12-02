@@ -5,10 +5,10 @@ import dev.kostya.ticketplatform.common.dto.base.PageModel;
 import dev.kostya.ticketplatform.event.integration.dto.CitySnapshotDto;
 import dev.kostya.ticketplatform.event.integration.dto.HallSnapshotDto;
 import dev.kostya.ticketplatform.event.integration.dto.VenueSnapshotDto;
-import dev.kostya.ticketplatform.infrastructure.integration.controllers.IntegrationInfrastructureController;
 import dev.kostya.ticketplatform.infrastructure.integration.dto.CitySyncDto;
 import dev.kostya.ticketplatform.infrastructure.integration.dto.HallSyncDto;
 import dev.kostya.ticketplatform.infrastructure.integration.dto.VenueSyncDto;
+import dev.kostya.ticketplatform.infrastructure.integration.services.SyncService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -19,14 +19,14 @@ import java.util.List;
 @Component
 @RequiredArgsConstructor
 public class LocalInfrastructureDataProvider implements InfrastructureDataProvider {
-    private final IntegrationInfrastructureController integrationController;
+    private final SyncService syncService;
 
     @Override
     public PageModel<CitySnapshotDto> getCities(int page, int size) {
         Pageable pageable = PageRequest.of(page, size);
 
         PageModel<CitySyncDto> response =
-                integrationController.getCities( pageable );
+                syncService.getCities( pageable );
 
         List<CitySnapshotDto> context = response.model().stream()
                 .map(dto -> new CitySnapshotDto(
@@ -52,7 +52,7 @@ public class LocalInfrastructureDataProvider implements InfrastructureDataProvid
         Pageable pageable = PageRequest.of(page, size);
 
         PageModel<VenueSyncDto> response =
-                integrationController.getVenues( pageable );
+                syncService.getVenues( pageable );
 
         List<VenueSnapshotDto> context = response.model().stream()
                 .map(dto -> new VenueSnapshotDto(
@@ -80,7 +80,7 @@ public class LocalInfrastructureDataProvider implements InfrastructureDataProvid
         Pageable pageable = PageRequest.of(page, size);
 
         PageModel<HallSyncDto> response =
-                integrationController.getHalls( pageable );
+                syncService.getHalls( pageable );
 
         List<HallSnapshotDto> context = response.model().stream()
                 .map(dto -> new HallSnapshotDto(

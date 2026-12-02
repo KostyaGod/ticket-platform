@@ -2,7 +2,6 @@ package dev.kostya.ticketplatform.event.controllers;
 
 import dev.kostya.ticketplatform.common.dto.base.Range;
 import dev.kostya.ticketplatform.common.dto.response.ErrorResponse;
-import dev.kostya.ticketplatform.event.dto.base.RequestMeta;
 import dev.kostya.ticketplatform.event.dto.request.SessionCalendarFilter;
 import dev.kostya.ticketplatform.event.dto.request.SessionCreateRequest;
 import dev.kostya.ticketplatform.event.dto.request.SessionFilter;
@@ -20,6 +19,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -51,7 +51,6 @@ public class EventSessionController {
     @GetMapping("/{eventId}")
     @ResponseStatus(HttpStatus.OK)
     public PageModel<SessionShortResponse> getSessions(
-            @ModelAttribute RequestMeta meta,
             @ModelAttribute Range<Instant> dateFilter,
             @Parameter(description = "ID мероприятия", required = true)
             @PathVariable Long eventId,
@@ -73,11 +72,10 @@ public class EventSessionController {
             @ApiResponse(responseCode = "403", description = "Недостаточно прав",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('EVENT_READ')")
     @GetMapping("/by-event/{eventId}")
     @ResponseStatus(HttpStatus.OK)
     public PageModel<SessionShortResponse> getSessionsByEvent(
-            @ModelAttribute RequestMeta meta,
             @Parameter(description = "ID мероприятия", required = true)
             @PathVariable Long eventId,
             @Parameter(description = "Фильтр состояния (активные/удаленные/все)")
@@ -104,11 +102,10 @@ public class EventSessionController {
             @ApiResponse(responseCode = "403", description = "Недостаточно прав",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('EVENT_READ')")
     @GetMapping("/data")
     @ResponseStatus(HttpStatus.OK)
     public PageModel<SessionDetailsResponse> getSessionsTable(
-            @ModelAttribute RequestMeta meta,
             @ModelAttribute SessionFilter filter,
             @PageableDefault(
                     size = 20,
@@ -130,10 +127,9 @@ public class EventSessionController {
     @GetMapping("/available-days/{eventId}")
     @ResponseStatus(HttpStatus.OK)
     public List<LocalDate> getSessionDates(
-            @ModelAttribute RequestMeta meta,
             @ModelAttribute SessionCalendarFilter calendarFilter,
-            @Parameter(description = "Часовой пояс клиента (например, 'Europe/Moscow')", required = true)
-            @RequestParam ZoneId timezone,
+            @Parameter(description = "Часовой пояс клиента (например, 'Europe/Moscow')")
+            @RequestParam(required = false) ZoneId timezone,
             @Parameter(description = "ID мероприятия", required = true)
             @PathVariable Long eventId
     ) {
@@ -143,8 +139,8 @@ public class EventSessionController {
 
         return sessionService.getSessionDates(
                 eventId,
-                calendarFilter.date(),
-                calendarFilter.time(),
+                calendarFilter != null ? calendarFilter.date() : null,
+                calendarFilter != null ? calendarFilter.time() : null,
                 timezone
         );
     }
@@ -161,11 +157,11 @@ public class EventSessionController {
             @ApiResponse(responseCode = "403", description = "Недостаточно прав",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('EVENT_WRITE')")
     @PostMapping()
     @ResponseStatus(HttpStatus.CREATED)
     public SessionDetailsResponse createSession(
-            @RequestBody SessionCreateRequest request
+            @Valid @RequestBody SessionCreateRequest request
     ) {
         return sessionService.create( request );
     }
@@ -184,11 +180,11 @@ public class EventSessionController {
             @ApiResponse(responseCode = "404", description = "Сеанс не найден",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('EVENT_WRITE')")
     @PatchMapping("/{id}")
     @ResponseStatus(HttpStatus.OK)
     public SessionDetailsResponse updateSession(
-            @RequestBody SessionUpdateRequest request,
+            @Valid @RequestBody SessionUpdateRequest request,
             @Parameter(description = "ID сеанса", required = true)
             @PathVariable Long id
     ) {
@@ -206,11 +202,10 @@ public class EventSessionController {
             @ApiResponse(responseCode = "404", description = "Сеанс не найден",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('EVENT_WRITE')")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteSession(
-            @ModelAttribute RequestMeta meta,
             @Parameter(description = "ID сеанса", required = true)
             @PathVariable Long id,
             @Parameter(description = "Флаг каскадного удаления")
@@ -235,7 +230,7 @@ public class EventSessionController {
             @ApiResponse(responseCode = "404", description = "Сеанс не найден",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAuthority('EVENT_WRITE')")
     @PostMapping("/{id}/restore")
     @ResponseStatus(HttpStatus.OK)
     public SessionDetailsResponse restoreSession(

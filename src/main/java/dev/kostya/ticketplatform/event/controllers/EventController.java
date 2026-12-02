@@ -19,6 +19,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -32,7 +33,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/events")
 @RequiredArgsConstructor
 public class EventController {
-    public final EventService eventService;
+    private final EventService eventService;
 
     @Operation(
             summary = "Каталог мероприятий для афиши",
@@ -112,7 +113,7 @@ public class EventController {
             @ApiResponse(responseCode = "404", description = "Мероприятие не найдено",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAuthority('EVENT_READ')")
     @GetMapping("/admin/{id}")
     @ResponseStatus(HttpStatus.OK)
     public EventDetailsResponse getEvent(
@@ -137,7 +138,7 @@ public class EventController {
             @ApiResponse(responseCode = "403", description = "Недостаточно прав",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAuthority('EVENT_READ')")
     @GetMapping()
     @ResponseStatus(HttpStatus.OK)
     public PageModel<EventDetailsResponse> getEvents(
@@ -163,11 +164,11 @@ public class EventController {
             @ApiResponse(responseCode = "403", description = "Недостаточно прав",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAuthority('EVENT_WRITE')")
     @PostMapping()
     @ResponseStatus(HttpStatus.CREATED)
     public EventDetailsResponse createEvent(
-            @RequestBody EventCreateRequest eventRequest
+            @Valid @RequestBody EventCreateRequest eventRequest
     ) {
         return eventService.create( eventRequest );
     }
@@ -186,13 +187,13 @@ public class EventController {
             @ApiResponse(responseCode = "404", description = "Мероприятие не найдено",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAuthority('EVENT_WRITE')")
     @PatchMapping("/{id}")
     @ResponseStatus(HttpStatus.OK)
     public EventDetailsResponse updateEvent(
             @Parameter(description = "ID мероприятия", required = true)
             @PathVariable Long id,
-            @RequestBody EventUpdateRequest request
+            @Valid @RequestBody EventUpdateRequest request
     ) {
         return eventService.update( id, request );
     }
@@ -208,7 +209,7 @@ public class EventController {
             @ApiResponse(responseCode = "404", description = "Мероприятие не найдено",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAuthority('EVENT_WRITE')")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteEvent(
@@ -236,7 +237,7 @@ public class EventController {
             @ApiResponse(responseCode = "404", description = "Мероприятие не найдено",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAuthority('EVENT_WRITE')")
     @PostMapping("/{id}/restore")
     @ResponseStatus(HttpStatus.OK)
     public EventDetailsResponse restoreEvent(

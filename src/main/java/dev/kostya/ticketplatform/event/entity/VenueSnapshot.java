@@ -10,6 +10,7 @@ import lombok.Setter;
 import org.springframework.data.domain.Persistable;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -33,7 +34,7 @@ public class VenueSnapshot extends AbstractSyncEntity implements Persistable<Lon
     private Long organizationId;
 
     @OneToMany(mappedBy = "venue")
-    private List<HallSnapshot> halls;
+    private List<HallSnapshot> halls = new ArrayList<>();
 
     @Column(name = "deleted_at")
     private Instant deletedAt;

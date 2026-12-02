@@ -16,6 +16,7 @@ public record SessionDetailsResponse(
         Long organizationId,
         EventSessionStatus eventStatus,
         Instant salesStartAt,
+        Instant salesEndAt,
         Instant startAt,
         Instant endAt,
         EntityMetadata<EventSession> metadata

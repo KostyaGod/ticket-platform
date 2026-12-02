@@ -15,10 +15,6 @@ public record SessionCreateRequest(
         @Positive(message = "Hall ID must be positive")
         Long hallId,
 
-        @NotNull(message = "Organization ID is required")
-        @Positive(message = "Organization ID must be positive")
-        Long organizationId,
-
         @NotNull(message = "Status is required")
         EventSessionStatus eventStatus,
 
