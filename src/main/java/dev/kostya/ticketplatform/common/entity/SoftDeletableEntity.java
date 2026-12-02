@@ -26,7 +26,7 @@ import java.util.UUID;
 @Setter
 @MappedSuperclass
 @NoArgsConstructor
-public abstract class SoftDeletableEntity extends BaseAuditEntity {
+public abstract class SoftDeletableEntity extends BaseAuditEntity implements SoftDeletable {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
