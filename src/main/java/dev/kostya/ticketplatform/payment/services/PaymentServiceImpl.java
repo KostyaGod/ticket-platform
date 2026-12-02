@@ -6,7 +6,7 @@ import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
 import dev.kostya.ticketplatform.payment.dto.request.PaymentCreateRequest;
 import dev.kostya.ticketplatform.payment.dto.response.PaymentResponse;
 import dev.kostya.ticketplatform.payment.entity.Payment;
-import dev.kostya.ticketplatform.payment.enums.PaymentStatus;
+import dev.kostya.ticketplatform.common.enums.PaymentStatus;
 import dev.kostya.ticketplatform.payment.gateway.PaymentGateway;
 import dev.kostya.ticketplatform.payment.gateway.PaymentGatewayResult;
 import dev.kostya.ticketplatform.payment.mapper.PaymentMapper;

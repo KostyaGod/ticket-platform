@@ -1,6 +1,6 @@
 package dev.kostya.ticketplatform.payment.gateway;
 
-import dev.kostya.ticketplatform.payment.enums.PaymentMethod;
+import dev.kostya.ticketplatform.common.enums.PaymentMethod;
 
 import java.math.BigDecimal;
 

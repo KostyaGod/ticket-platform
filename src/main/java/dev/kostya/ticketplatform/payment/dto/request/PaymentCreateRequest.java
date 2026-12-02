@@ -1,6 +1,6 @@
 package dev.kostya.ticketplatform.payment.dto.request;
 
-import dev.kostya.ticketplatform.payment.enums.PaymentMethod;
+import dev.kostya.ticketplatform.common.enums.PaymentMethod;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 

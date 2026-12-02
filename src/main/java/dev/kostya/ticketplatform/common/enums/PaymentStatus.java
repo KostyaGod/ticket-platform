@@ -1,4 +1,4 @@
-package dev.kostya.ticketplatform.payment.enums;
+package dev.kostya.ticketplatform.common.enums;
 
 public enum PaymentStatus {
     PENDING,

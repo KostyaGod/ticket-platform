@@ -2,8 +2,8 @@ package dev.kostya.ticketplatform.payment.entity;
 
 import dev.kostya.ticketplatform.common.entity.BaseAuditEntity;
 import dev.kostya.ticketplatform.common.enums.EntityStatus;
-import dev.kostya.ticketplatform.payment.enums.PaymentMethod;
-import dev.kostya.ticketplatform.payment.enums.PaymentStatus;
+import dev.kostya.ticketplatform.common.enums.PaymentMethod;
+import dev.kostya.ticketplatform.common.enums.PaymentStatus;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;

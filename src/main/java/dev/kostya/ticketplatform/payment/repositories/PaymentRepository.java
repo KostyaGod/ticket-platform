@@ -1,7 +1,7 @@
 package dev.kostya.ticketplatform.payment.repositories;
 
 import dev.kostya.ticketplatform.payment.entity.Payment;
-import dev.kostya.ticketplatform.payment.enums.PaymentStatus;
+import dev.kostya.ticketplatform.common.enums.PaymentStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
