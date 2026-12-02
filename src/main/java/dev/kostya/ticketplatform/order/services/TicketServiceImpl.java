@@ -6,15 +6,18 @@ import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
 import dev.kostya.ticketplatform.order.dto.request.TicketGenerateRequest;
 import dev.kostya.ticketplatform.order.dto.request.TicketPriceUpdateRequest;
 import dev.kostya.ticketplatform.order.dto.request.TicketStatusUpdateRequest;
-import dev.kostya.ticketplatform.order.dto.response.TicketGenerationResponse;
-import dev.kostya.ticketplatform.order.dto.response.TicketResponse;
+import dev.kostya.ticketplatform.order.dto.response.*;
+import dev.kostya.ticketplatform.order.entity.OrderSessionSnapshot;
 import dev.kostya.ticketplatform.order.entity.Ticket;
+import dev.kostya.ticketplatform.order.enums.SeatMapItemStatus;
 import dev.kostya.ticketplatform.order.enums.TicketStatus;
 import dev.kostya.ticketplatform.order.integration.HallSeatProvider;
 import dev.kostya.ticketplatform.order.integration.SessionDataProvider;
 import dev.kostya.ticketplatform.order.integration.dto.HallSeatDto;
 import dev.kostya.ticketplatform.order.integration.dto.SessionInfoDto;
 import dev.kostya.ticketplatform.order.mapper.TicketMapper;
+import dev.kostya.ticketplatform.order.repositories.SessionSnapshotRepository;
+import dev.kostya.ticketplatform.order.repositories.SeatHoldRepository;
 import dev.kostya.ticketplatform.order.repositories.TicketRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -29,6 +32,8 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class TicketServiceImpl implements TicketService {
     private final TicketRepository ticketRepository;
+    private final SeatHoldRepository seatHoldRepository;
+    private final SessionSnapshotRepository sessionSnapshotRepository;
     private final HallSeatProvider hallSeatProvider;
     private final SessionDataProvider sessionDataProvider;
     private final TicketMapper ticketMapper;
@@ -78,6 +83,7 @@ public class TicketServiceImpl implements TicketService {
             }
         }
 
+        sessionSnapshotRepository.save( OrderSessionSnapshot.from(session) );
         ticketRepository.saveAll( tickets );
 
         return new TicketGenerationResponse(
@@ -90,7 +96,7 @@ public class TicketServiceImpl implements TicketService {
 
     @Transactional
     @Override
-    public TicketResponse updatePrice(Long ticketId, TicketPriceUpdateRequest request) {
+    public TicketDetailsResponse updatePrice(Long ticketId, TicketPriceUpdateRequest request) {
         Ticket ticket = ticketRepository.findById( ticketId )
                         .orElseThrow( () -> new EntityNotFoundException( "Ticket", ticketId ) );
 
@@ -105,7 +111,7 @@ public class TicketServiceImpl implements TicketService {
 
     @Transactional
     @Override
-    public TicketResponse updateStatus(Long ticketId, TicketStatusUpdateRequest request) {
+    public TicketDetailsResponse updateStatus(Long ticketId, TicketStatusUpdateRequest request) {
         TicketStatus status = request.ticketStatus();
 
         if (status != TicketStatus.AVAILABLE && status != TicketStatus.BLOCKED) {
@@ -122,5 +128,59 @@ public class TicketServiceImpl implements TicketService {
 
         ticketMapper.updateEntityFromDto( request, ticket );
         return ticketMapper.toResponse( ticket );
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public SessionSeatMapResponse getSeatMap(Long sessionId, Long currentUserId) {
+        List<Ticket> tickets = ticketRepository
+                .findAllByEventSessionIdOrderByRowNumberAscSeatNumberAsc( sessionId );
+
+        if (tickets.isEmpty()) {
+            return new SessionSeatMapResponse( sessionId, List.of(), 0 );
+        }
+
+        List<Long> availableIds = tickets.stream()
+                .filter( t -> t.getTicketStatus() == TicketStatus.AVAILABLE )
+                .map( Ticket::getId )
+                .toList();
+
+        Map<Long, Long> holdOwners = seatHoldRepository.findHoldOwners( sessionId, availableIds );
+
+        List<SeatMapItemResponse> seats = tickets.stream()
+                .map( ticket -> ticketMapper.toResponse(
+                        ticket,
+                        resolveMapStatus(
+                                ticket,
+                                holdOwners.get( ticket.getId() ),
+                                currentUserId
+                        )
+                ))
+                .toList();
+
+        long remainingTtl = 0;
+        if (currentUserId != null && holdOwners.containsValue( currentUserId) ) {
+            remainingTtl = seatHoldRepository.findUserHolds( sessionId, currentUserId )
+                    .remainingTtlSeconds();
+        }
+
+        return new SessionSeatMapResponse( sessionId, seats, remainingTtl );
+    }
+
+    private SeatMapItemStatus resolveMapStatus(Ticket ticket, Long ownerId, Long currentUserId) {
+        return switch (ticket.getTicketStatus()) {
+            case SOLD -> SeatMapItemStatus.SOLD;
+            case RESERVED -> SeatMapItemStatus.HELD;
+            case BLOCKED -> SeatMapItemStatus.BLOCKED;
+            case AVAILABLE -> {
+                if (ownerId == null) {
+                    yield SeatMapItemStatus.AVAILABLE;
+                }
+
+                yield ownerId.equals(currentUserId)
+                        ? SeatMapItemStatus.HELD_BY_ME
+                        : SeatMapItemStatus.HELD;
+            }
+        };
     }
 }

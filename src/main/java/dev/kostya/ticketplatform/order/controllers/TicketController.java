@@ -1,11 +1,13 @@
 package dev.kostya.ticketplatform.order.controllers;
 
+import dev.kostya.ticketplatform.common.security.UserPrincipal;
 import dev.kostya.ticketplatform.common.dto.response.ErrorResponse;
 import dev.kostya.ticketplatform.order.dto.request.TicketGenerateRequest;
 import dev.kostya.ticketplatform.order.dto.request.TicketPriceUpdateRequest;
 import dev.kostya.ticketplatform.order.dto.request.TicketStatusUpdateRequest;
+import dev.kostya.ticketplatform.order.dto.response.SessionSeatMapResponse;
+import dev.kostya.ticketplatform.order.dto.response.TicketDetailsResponse;
 import dev.kostya.ticketplatform.order.dto.response.TicketGenerationResponse;
-import dev.kostya.ticketplatform.order.dto.response.TicketResponse;
 import dev.kostya.ticketplatform.order.services.TicketService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -17,6 +19,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "Билеты (Инвентарь сеансов)", description = "Генерация пула билетов, схема зала и управление доступностью мест")
@@ -40,13 +43,13 @@ public class TicketController {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    @PostMapping("/sessions/{sessionId}/generate")
+    @PostMapping("/sessions/{eventSessionId}/generate")
     @ResponseStatus(HttpStatus.CREATED)
     public TicketGenerationResponse generateTickets(
-            @PathVariable Long sessionId,
+            @PathVariable Long eventSessionId,
             @Valid @RequestBody TicketGenerateRequest request
     ) {
-        return ticketService.generateForSession(sessionId, request);
+        return ticketService.generateForSession(eventSessionId, request);
     }
 
     @Operation(
@@ -56,7 +59,7 @@ public class TicketController {
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     @PatchMapping("/{ticketId}/status")
     @ResponseStatus(HttpStatus.OK)
-    public TicketResponse updateTicketStatus(
+    public TicketDetailsResponse updateTicketStatus(
             @PathVariable Long ticketId,
             @Valid @RequestBody TicketStatusUpdateRequest request
     ) {
@@ -70,10 +73,24 @@ public class TicketController {
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     @PatchMapping("/{ticketId}/price")
     @ResponseStatus(HttpStatus.OK)
-    public TicketResponse updateTicketPrice(
+    public TicketDetailsResponse updateTicketPrice(
             @PathVariable Long ticketId,
             @Valid @RequestBody TicketPriceUpdateRequest request
     ) {
         return ticketService.updatePrice(ticketId, request);
+    }
+
+    @Operation(
+            summary = "Схема мест сеанса с актуальными статусами",
+            description = "Объединяет долгосрочные статусы билетов из PostgreSQL с активными удержаниями из Redis"
+    )
+    @GetMapping("/sessions/{eventSessionId}/seat-map")
+    @ResponseStatus(HttpStatus.OK)
+    public SessionSeatMapResponse getSeatMap(
+            @PathVariable Long eventSessionId,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        Long currentUserId = principal != null ? principal.getId() : null;
+        return ticketService.getSeatMap(eventSessionId, currentUserId);
     }
 }
