@@ -80,7 +80,7 @@ public class InfrastructureSnapshotServiceImpl implements InfrastructureSnapshot
                 .getReference( CitySnapshot.class, event.cityId() );
 
         if (venue == null) {
-            venue = new VenueSnapshot( event.venueId(), event.name(), cityRef );
+            venue = new VenueSnapshot( event.venueId(), event.name(), cityRef, event.organizationId() );
         } else {
             venue.setName( event.name() );
             venue.setCity( cityRef );
@@ -226,10 +226,11 @@ public class InfrastructureSnapshotServiceImpl implements InfrastructureSnapshot
         Timestamp now = Timestamp.from(Instant.now());
 
         jdbcTemplate.batchUpdate("""
-                INSERT INTO venue_snapshot (venue_id, city_id, venue_name, deleted_at, deletion_operation_id, synced_at)
-                VALUES (?, ?, ?, NULL, NULL, ?)
+                INSERT INTO venue_snapshot (venue_id, city_id, venue_name, organization_id, deleted_at, deletion_operation_id, synced_at)
+                VALUES (?, ?, ?, ?, NULL, NULL, ?)
                 ON CONFLICT (venue_id) DO UPDATE SET
                     city_id = EXCLUDED.city_id,
+                    organization_id = EXCLUDED.organization_id,
                     venue_name = EXCLUDED.venue_name,
                     synced_at = EXCLUDED.synced_at
                 WHERE venue_snapshot.synced_at <= EXCLUDED.synced_at
@@ -240,7 +241,8 @@ public class InfrastructureSnapshotServiceImpl implements InfrastructureSnapshot
                     ps.setLong(1, dto.id());
                     ps.setLong(2, dto.cityId());
                     ps.setString(3, dto.name());
-                    ps.setTimestamp(4, now);
+                    ps.setLong(4, dto.organizationId());
+                    ps.setTimestamp(5, now);
                 }
         );
     }

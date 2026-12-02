@@ -58,6 +58,7 @@ public class LocalInfrastructureDataProvider implements InfrastructureDataProvid
                 .map(dto -> new VenueSnapshotDto(
                         dto.id(),
                         dto.name(),
+                        dto.organizationId(),
                         dto.cityId()
                 ))
                 .toList();

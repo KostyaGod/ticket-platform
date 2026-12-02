@@ -82,7 +82,7 @@ public class VenueServiceImpl implements VenueService {
         Venue venue = venueRepository.save( venueMapper.toEntity( request ) );
         eventPublisher.publishVenueSynced(
                 VenueSyncedEvent.of(
-                        venue.getId(), venue.getCityId(), null, venue.getName()
+                        venue.getId(), venue.getCityId(), venue.getOrganizationId(), venue.getName()
                 )
         );
 
@@ -103,7 +103,7 @@ public class VenueServiceImpl implements VenueService {
                 ||  !Objects.equals(oldCityId, venue.getCityId())) {
             eventPublisher.publishVenueSynced(
                     VenueSyncedEvent.of(
-                            venue.getId(), venue.getCityId(), null, venue.getName()
+                            venue.getId(), venue.getCityId(), venue.getOrganizationId(), venue.getName()
                     )
             );
         }

@@ -32,6 +32,9 @@ public class Venue extends SoftDeletableEntity implements IdentifiableAndNamed {
     @Column(nullable = false)
     private String name;
 
+    @Column(name = "organization_id", nullable = false)
+    private Long organizationId;
+
     @OneToMany(mappedBy = "venue")
     private List<Hall> halls = new ArrayList<>();
 

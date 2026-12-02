@@ -120,6 +120,7 @@ public class EventSessionServiceImpl implements EventSessionService {
         session.setHall( hall );
         session.setVenue( hall.getVenue() );
         session.setCity( hall.getVenue().getCity() );
+        session.setOrganizationId( hall.getVenue().getOrganizationId() );
 
         EventSession saved = sessionRepository.save( session );
         return sessionMapper.toDetailsResponse( saved );

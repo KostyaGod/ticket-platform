@@ -23,6 +23,7 @@ public interface VenueRepository
         SELECT new dev.kostya.ticketplatform.infrastructure.integration.dto.VenueSyncDto(
                 v.id,
                 v.name,
+                v.organizationId,
                 v.city.id
         )
         FROM Venue v

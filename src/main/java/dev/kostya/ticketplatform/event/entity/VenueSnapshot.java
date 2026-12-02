@@ -29,7 +29,10 @@ public class VenueSnapshot extends AbstractSyncEntity implements Persistable<Lon
     @JoinColumn(name = "city_id", nullable = false)
     private CitySnapshot city;
 
-        @OneToMany(mappedBy = "venue")
+    @Column(name = "organization_id", nullable = false)
+    private Long organizationId;
+
+    @OneToMany(mappedBy = "venue")
     private List<HallSnapshot> halls;
 
     @Column(name = "deleted_at")
@@ -46,10 +49,11 @@ public class VenueSnapshot extends AbstractSyncEntity implements Persistable<Lon
         return isNew;
     }
 
-    public VenueSnapshot(Long id, String name, CitySnapshot city) {
+    public VenueSnapshot(Long id, String name, CitySnapshot city, Long organizationId) {
         this.id = id;
         this.name = name;
         this.city = city;
+        this.organizationId = organizationId;
     }
 
     public Long getCityId() {
