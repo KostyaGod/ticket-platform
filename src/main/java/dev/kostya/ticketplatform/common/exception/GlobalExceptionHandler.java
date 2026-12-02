@@ -89,7 +89,7 @@ public class GlobalExceptionHandler {
     ) {
         return buildResponse(
                 HttpStatus.CONFLICT,
-                "Malformed JSON request or invalid field value"
+                "Resource was modified concurrently. Please retry the operation."
         );
     }
 
