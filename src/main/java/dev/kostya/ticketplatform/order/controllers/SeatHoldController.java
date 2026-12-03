@@ -40,7 +40,7 @@ public class SeatHoldController {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @PreAuthorize("hasAnyRole('CLIENT', 'CASHIER')")
-    @PostMapping
+    @PostMapping("/sessions/{sessionId}")
     @ResponseStatus(HttpStatus.OK)
     public HoldStateResponse holdSeats(
             @PathVariable Long sessionId,
@@ -55,7 +55,7 @@ public class SeatHoldController {
             description = "Освобождает переданную дельту мест (только если они принадлежат текущему пользователю) и возвращает обновлённый снимок корзины"
     )
     @PreAuthorize("hasAnyRole('CLIENT', 'CASHIER')")
-    @DeleteMapping
+    @DeleteMapping("/sessions/{sessionId}")
     @ResponseStatus(HttpStatus.OK)
     public HoldStateResponse releaseSeats(
             @PathVariable Long sessionId,
