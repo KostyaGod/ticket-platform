@@ -6,6 +6,7 @@ import dev.kostya.ticketplatform.waitingroom.integration.dto.WaitingRoomSessionI
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.Optional;
 
 @Component
@@ -26,7 +27,10 @@ public class LocalWaitingRoomSessionProvider implements WaitingRoomSessionProvid
                 snapshot.getVenueId(),
                 snapshot.isScheduled(),
                 snapshot.getSalesStartAt(),
-                snapshot.getSalesEndAt()
+                snapshot.getSalesEndAt(),
+                snapshot.getSyncedAt() != null
+                        ? snapshot.getSyncedAt()
+                        : Instant.EPOCH
         );
     }
 }

@@ -2,6 +2,7 @@ package dev.kostya.ticketplatform.waitingroom.repositories;
 
 import dev.kostya.ticketplatform.waitingroom.enums.QueueType;
 import dev.kostya.ticketplatform.waitingroom.enums.WaitingRoomStatus;
+import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -13,28 +14,25 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 @Repository
+@RequiredArgsConstructor
 public class RedisWaitingRoomRepository implements WaitingRoomRepository {
     private static final String ACTIVE_SESSIONS_KEY = "wr:active-sessions";
+    private static final DefaultRedisScript<List> joinOrAdmitScript = new DefaultRedisScript<>();
+    private static final DefaultRedisScript<List> promoteBatchScript = new DefaultRedisScript<>();
 
-    private final StringRedisTemplate redisTemplate;
-    private final DefaultRedisScript<List> joinOrAdmitScript;
-    private final DefaultRedisScript<List> promoteBatchScript;
-
-    public RedisWaitingRoomRepository(StringRedisTemplate redisTemplate) {
-        this.redisTemplate = redisTemplate;
-
-        this.joinOrAdmitScript = new DefaultRedisScript<>();
-        this.joinOrAdmitScript.setLocation(
+    static {
+        joinOrAdmitScript.setLocation(
                 new ClassPathResource("redis/waitingroom/joinOrAdmit.lua")
         );
-        this.joinOrAdmitScript.setResultType(List.class);
+        joinOrAdmitScript.setResultType(List.class);
 
-        this.promoteBatchScript = new DefaultRedisScript<>();
-        this.promoteBatchScript.setLocation(
+        promoteBatchScript.setLocation(
                 new ClassPathResource("redis/waitingroom/promoteBatch.lua")
         );
-        this.promoteBatchScript.setResultType(List.class);
+        promoteBatchScript.setResultType(List.class);
     }
+
+    private final StringRedisTemplate redisTemplate;
 
     @Override
     public JoinResult joinOrAdmit(

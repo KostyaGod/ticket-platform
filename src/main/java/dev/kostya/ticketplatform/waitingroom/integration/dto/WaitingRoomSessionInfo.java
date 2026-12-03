@@ -8,7 +8,8 @@ public record WaitingRoomSessionInfo(
         Long venueId,
         boolean scheduled,
         Instant salesStartAt,
-        Instant salesEndAt
+        Instant salesEndAt,
+        Instant syncedAt
 ) {
     public boolean isSalesOpen(Instant now) {
         return scheduled
