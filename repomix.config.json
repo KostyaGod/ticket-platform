@@ -33,7 +33,13 @@
     "useGitignore": true,
     "useDotIgnore": true,
     "useDefaultPatterns": true,
-    "customPatterns": []
+    "customPatterns": [
+      ".agent/**",
+      "target/**",
+      "build/**",
+      ".mvn/**",
+      "src/test/**"
+    ]
   },
   "security": {
     "enableSecurityCheck": true

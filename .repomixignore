@@ -8,6 +8,7 @@ target/
 *.patch
 *.iml
 HELP.md
+README.md
 контексты/
 mvnw
 mvnw.cmd
