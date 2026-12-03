@@ -32,19 +32,17 @@ public class SeatHoldServiceImpl implements SeatHoldService {
     @Override
     @Transactional(readOnly = true)
     public HoldStateResponse holdSeats(
+            Long sessionId,
             Long userId,
             Role role,
             SeatHoldRequest request
     ) {
-        Long sessionId = request.sessionId();
         Set<Long> ticketIds = request.ticketIds();
 
         roomAccessValidator.validateAccess( sessionId,userId, role );
 
-
         OrderSessionSnapshot session = sessionSnapshotRepository.findById( sessionId )
                 .orElseThrow( () -> new EntityNotFoundException( "Tickets for session", sessionId ) );
-
 
         if (!session.isSalesOpen(Instant.now())) {
             throw new BadRequestException("Sales are not open for session " + sessionId);
@@ -92,14 +90,14 @@ public class SeatHoldServiceImpl implements SeatHoldService {
     }
 
     @Override
-    public HoldStateResponse releaseSeats(Long userId, SeatHoldRequest request) {
+    public HoldStateResponse releaseSeats(Long sessionId, Long userId, SeatHoldRequest request) {
         UserHoldState updatedState = seatHoldRepository.releaseTickets(
-                request.sessionId(),
+                sessionId,
                 userId,
                 request.ticketIds()
         );
 
-        return HoldStateResponse.from( request.sessionId(), updatedState );
+        return HoldStateResponse.from( sessionId, updatedState );
     }
 
     @Override

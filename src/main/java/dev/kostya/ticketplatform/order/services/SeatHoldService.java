@@ -5,9 +5,9 @@ import dev.kostya.ticketplatform.order.dto.request.SeatHoldRequest;
 import dev.kostya.ticketplatform.order.dto.response.HoldStateResponse;
 
 public interface SeatHoldService {
-    HoldStateResponse holdSeats(Long userId, Role role, SeatHoldRequest request);
+    HoldStateResponse holdSeats(Long sessionId, Long userId, Role role, SeatHoldRequest request);
 
-    HoldStateResponse releaseSeats(Long userId, SeatHoldRequest request);
+    HoldStateResponse releaseSeats(Long sessionId, Long userId, SeatHoldRequest request);
 
     HoldStateResponse getUserHolds(Long sessionId, Long userId);
 }

@@ -43,10 +43,11 @@ public class SeatHoldController {
     @PostMapping
     @ResponseStatus(HttpStatus.OK)
     public HoldStateResponse holdSeats(
+            @PathVariable Long sessionId,
             @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody SeatHoldRequest request
     ) {
-        return seatHoldService.holdSeats(principal.getId(), principal.getRole(), request);
+        return seatHoldService.holdSeats(sessionId, principal.getId(), principal.getRole(), request);
     }
 
     @Operation(
@@ -57,10 +58,11 @@ public class SeatHoldController {
     @DeleteMapping
     @ResponseStatus(HttpStatus.OK)
     public HoldStateResponse releaseSeats(
+            @PathVariable Long sessionId,
             @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody SeatHoldRequest request
     ) {
-        return seatHoldService.releaseSeats(principal.getId(), request);
+        return seatHoldService.releaseSeats(sessionId, principal.getId(), request);
     }
 
     @Operation(

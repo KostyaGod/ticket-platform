@@ -68,13 +68,13 @@ class SeatHoldServiceImplTest {
 
     @Test
     void holdSeats_ok_returnsHoldStateResponse() {
-        SeatHoldRequest request = new SeatHoldRequest(10L, Set.of(100L));
+        SeatHoldRequest request = new SeatHoldRequest(Set.of(100L));
         when(sessionSnapshotRepository.findById(10L)).thenReturn(Optional.of(openSession));
         when(ticketRepository.findAllByIdIn(Set.of(100L))).thenReturn(List.of(ticket));
         when(seatHoldRepository.holdTickets(eq(10L), eq(5L), eq(Set.of(100L)), any(HoldProperties.Policy.class)))
                 .thenReturn(HoldOperationResult.ok(90L, List.of(100L)));
 
-        HoldStateResponse response = seatHoldService.holdSeats(5L, Role.ROLE_CLIENT, request);
+        HoldStateResponse response = seatHoldService.holdSeats(10L, 5L, Role.ROLE_CLIENT, request);
 
         verify(roomAccessValidator).validateAccess(10L, 5L, Role.ROLE_CLIENT);
         assertEquals(10L, response.sessionId());
@@ -84,77 +84,77 @@ class SeatHoldServiceImplTest {
 
     @Test
     void holdSeats_conflictInRedis_throwsConflictException() {
-        SeatHoldRequest request = new SeatHoldRequest(10L, Set.of(100L));
+        SeatHoldRequest request = new SeatHoldRequest(Set.of(100L));
         when(sessionSnapshotRepository.findById(10L)).thenReturn(Optional.of(openSession));
         when(ticketRepository.findAllByIdIn(Set.of(100L))).thenReturn(List.of(ticket));
         when(seatHoldRepository.holdTickets(eq(10L), eq(5L), eq(Set.of(100L)), any(HoldProperties.Policy.class)))
                 .thenReturn(HoldOperationResult.conflict(100L));
 
         assertThrows(ConflictException.class,
-                () -> seatHoldService.holdSeats(5L, Role.ROLE_CLIENT, request));
+                () -> seatHoldService.holdSeats(10L, 5L, Role.ROLE_CLIENT, request));
     }
 
     @Test
     void holdSeats_limitExceeded_throwsBadRequestException() {
-        SeatHoldRequest request = new SeatHoldRequest(10L, Set.of(100L));
+        SeatHoldRequest request = new SeatHoldRequest(Set.of(100L));
         when(sessionSnapshotRepository.findById(10L)).thenReturn(Optional.of(openSession));
         when(ticketRepository.findAllByIdIn(Set.of(100L))).thenReturn(List.of(ticket));
         when(seatHoldRepository.holdTickets(eq(10L), eq(5L), eq(Set.of(100L)), any(HoldProperties.Policy.class)))
                 .thenReturn(HoldOperationResult.limitExceeded(6));
 
         assertThrows(BadRequestException.class,
-                () -> seatHoldService.holdSeats(5L, Role.ROLE_CLIENT, request));
+                () -> seatHoldService.holdSeats(10L, 5L, Role.ROLE_CLIENT, request));
     }
 
     @Test
     void holdSeats_salesClosed_throwsBadRequestException() {
         openSession.setScheduled(false);
-        SeatHoldRequest request = new SeatHoldRequest(10L, Set.of(100L));
+        SeatHoldRequest request = new SeatHoldRequest( Set.of(100L));
         when(sessionSnapshotRepository.findById(10L)).thenReturn(Optional.of(openSession));
 
         assertThrows(BadRequestException.class,
-                () -> seatHoldService.holdSeats(5L, Role.ROLE_CLIENT, request));
+                () -> seatHoldService.holdSeats(10L, 5L, Role.ROLE_CLIENT, request));
     }
 
     @Test
     void holdSeats_ticketNotFound_throwsEntityNotFoundException() {
-        SeatHoldRequest request = new SeatHoldRequest(10L, Set.of(100L, 101L));
+        SeatHoldRequest request = new SeatHoldRequest(Set.of(100L, 101L));
         when(sessionSnapshotRepository.findById(10L)).thenReturn(Optional.of(openSession));
         when(ticketRepository.findAllByIdIn(Set.of(100L, 101L))).thenReturn(List.of(ticket));
 
         assertThrows(EntityNotFoundException.class,
-                () -> seatHoldService.holdSeats(5L, Role.ROLE_CLIENT, request));
+                () -> seatHoldService.holdSeats(10L, 5L, Role.ROLE_CLIENT, request));
     }
 
     @Test
     void holdSeats_ticketWrongSession_throwsBadRequestException() {
         ticket.setEventSessionId(999L);
-        SeatHoldRequest request = new SeatHoldRequest(10L, Set.of(100L));
+        SeatHoldRequest request = new SeatHoldRequest( Set.of(100L));
         when(sessionSnapshotRepository.findById(10L)).thenReturn(Optional.of(openSession));
         when(ticketRepository.findAllByIdIn(Set.of(100L))).thenReturn(List.of(ticket));
 
         assertThrows(BadRequestException.class,
-                () -> seatHoldService.holdSeats(5L, Role.ROLE_CLIENT, request));
+                () -> seatHoldService.holdSeats(10L, 5L, Role.ROLE_CLIENT, request));
     }
 
     @Test
     void holdSeats_ticketNotAvailable_throwsConflictException() {
         ticket.setTicketStatus(TicketStatus.SOLD);
-        SeatHoldRequest request = new SeatHoldRequest(10L, Set.of(100L));
+        SeatHoldRequest request = new SeatHoldRequest(Set.of(100L));
         when(sessionSnapshotRepository.findById(10L)).thenReturn(Optional.of(openSession));
         when(ticketRepository.findAllByIdIn(Set.of(100L))).thenReturn(List.of(ticket));
 
         assertThrows(ConflictException.class,
-                () -> seatHoldService.holdSeats(5L, Role.ROLE_CLIENT, request));
+                () -> seatHoldService.holdSeats(10L, 5L, Role.ROLE_CLIENT, request));
     }
 
     @Test
     void releaseSeats_delegatesAndMapsHoldState() {
-        SeatHoldRequest request = new SeatHoldRequest(10L, Set.of(100L));
+        SeatHoldRequest request = new SeatHoldRequest(Set.of(100L));
         when(seatHoldRepository.releaseTickets(10L, 5L, Set.of(100L)))
                 .thenReturn(new UserHoldState(List.of(101L), 45L));
 
-        HoldStateResponse response = seatHoldService.releaseSeats(5L, request);
+        HoldStateResponse response = seatHoldService.releaseSeats(10L, 5L, request);
 
         assertEquals(10L, response.sessionId());
         assertEquals(List.of(101L), response.heldTicketIds());

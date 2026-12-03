@@ -6,6 +6,9 @@ target/
 !**/src/test/**/target/
 контексты/
 
+# Repomix
+repomix-output.xml
+
 ### STS ###
 .apt_generated
 .classpath

@@ -1,0 +1,13 @@
+# Add patterns to ignore here, one per line
+# Example:
+# *.log
+# tmp/
+
+.idea/
+target/
+*.patch
+*.iml
+HELP.md
+контексты/
+mvnw
+mvnw.cmd
