@@ -3,7 +3,6 @@ package dev.kostya.ticketplatform.auth.services;
 import dev.kostya.ticketplatform.auth.dto.request.LoginRequest;
 import dev.kostya.ticketplatform.auth.dto.request.RegisterRequest;
 import dev.kostya.ticketplatform.auth.entity.User;
-import dev.kostya.ticketplatform.common.enums.Role;
 import dev.kostya.ticketplatform.auth.enums.UserStatus;
 import dev.kostya.ticketplatform.auth.exception.EmailAlreadyExistsException;
 import dev.kostya.ticketplatform.auth.exception.InvalidCredentialsException;
@@ -11,10 +10,12 @@ import dev.kostya.ticketplatform.auth.exception.UserBlockedException;
 import dev.kostya.ticketplatform.auth.exception.UsernameAlreadyExistsException;
 import dev.kostya.ticketplatform.auth.mapper.UserMapper;
 import dev.kostya.ticketplatform.auth.repositories.UserRepository;
+import dev.kostya.ticketplatform.auth.security.AuthUserPrincipal;
 import dev.kostya.ticketplatform.auth.security.Session;
 import dev.kostya.ticketplatform.auth.security.Tokens;
-import dev.kostya.ticketplatform.common.security.UserPrincipal;
+import dev.kostya.ticketplatform.common.enums.Role;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -23,22 +24,27 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-public class AuthServiceImplTest {
+class AuthServiceImplTest {
     @Mock
     private JwtService jwtService;
     @Mock
     private SessionService sessionService;
+    @Mock
+    private StaffAccessService staffAccessService;
     @Mock
     private UserRepository repository;
     @Mock
@@ -55,34 +61,35 @@ public class AuthServiceImplTest {
     private final String accessToken = "access-token";
     private final String refreshToken = "refresh-token";
 
-
-    private final RegisterRequest request = new RegisterRequest(
-            username,
-            email,
-            password
-    );
-
-    private final User user = User.builder()
-            .username(username)
-            .email(email)
-            .build();
-
-    private final User savedUser = User.builder()
-            .id(id)
-            .username(username)
-            .email(email)
-            .passwordHash("encoded-password")
-            .role(Role.ROLE_CLIENT)
-            .userStatus(UserStatus.ACTIVE)
-            .build();
-
-    private final UserPrincipal userPrincipal = new UserPrincipal(id, Role.ROLE_CLIENT);
+    private RegisterRequest registerRequest;
+    private User unsavedUser;
+    private User savedClient;
+    private AuthUserPrincipal clientPrincipal;
 
     private static Stream<LoginRequest> loginRequests() {
         return Stream.of(
                 new LoginRequest("test@test.com", "password"),
                 new LoginRequest("testuser", "password")
         );
+    }
+
+    @BeforeEach
+    void setUp() {
+        registerRequest = new RegisterRequest(username, email, password);
+
+        unsavedUser = new User();
+        unsavedUser.setUsername(username);
+        unsavedUser.setEmail(email);
+
+        savedClient = new User();
+        savedClient.setId(id);
+        savedClient.setUsername(username);
+        savedClient.setEmail(email);
+        savedClient.setPasswordHash("encoded-password");
+        savedClient.setRole(Role.ROLE_CLIENT);
+        savedClient.setUserStatus(UserStatus.ACTIVE);
+
+        clientPrincipal = new AuthUserPrincipal(id, Role.ROLE_CLIENT, null, List.of());
     }
 
     @AfterEach
@@ -92,251 +99,179 @@ public class AuthServiceImplTest {
 
     @ParameterizedTest
     @MethodSource("loginRequests")
-    void login_success(LoginRequest request) {
-        configureAndCreateLoginRequest(request, Optional.of(savedUser));
+    void login_success_clientDoesNotLoadStaffCache(LoginRequest request) {
+        stubLoginLookup(request, Optional.of(savedClient));
+        when(passwordEncoder.matches(request.password(), savedClient.getPasswordHash())).thenReturn(true);
 
-        when(passwordEncoder.matches(
-                request.password(),
-                savedUser.getPasswordHash()
-        )).thenReturn(true);
-
-        Session session = new Session(
-                UUID.randomUUID(),
-                savedUser.getId(),
-                UUID.randomUUID(),
-                System.currentTimeMillis(),
-                System.currentTimeMillis() + 60_000
-        );
-
+        Session session = createSession(savedClient.getId());
         Tokens tokens = new Tokens(accessToken, refreshToken);
-
-        configureCreateSessionWithTokens(
-                savedUser,
-                userPrincipal,
-                session,
-                tokens
-        );
+        stubCreateSessionWithTokens(savedClient, clientPrincipal, session, tokens);
 
         Tokens result = authService.login(request);
 
         assertSame(tokens, result);
+        verify(sessionService).createSession(clientPrincipal);
+        verifyNoInteractions(staffAccessService);
+        assertAuthentication(clientPrincipal);
+    }
 
-        verify(sessionService).createSession(userPrincipal);
+    @Test
+    void login_success_staffLoadsAndCachesAccessSnapshot() {
+        User staffUser = new User();
+        staffUser.setId(2L);
+        staffUser.setUsername("staffuser");
+        staffUser.setEmail("staff@test.com");
+        staffUser.setPasswordHash("encoded-password");
+        staffUser.setRole(Role.ROLE_STAFF);
+        staffUser.setUserStatus(UserStatus.ACTIVE);
 
-        assertAuthentication(userPrincipal);
+        AuthUserPrincipal staffPrincipal = new AuthUserPrincipal(2L, Role.ROLE_STAFF, null, List.of());
+        LoginRequest request = new LoginRequest("staff@test.com", password);
+
+        when(repository.findByEmailAndDeletedAtIsNull("staff@test.com")).thenReturn(Optional.of(staffUser));
+        when(passwordEncoder.matches(password, staffUser.getPasswordHash())).thenReturn(true);
+
+        Session session = createSession(staffUser.getId());
+        Tokens tokens = new Tokens(accessToken, refreshToken);
+        stubCreateSessionWithTokens(staffUser, staffPrincipal, session, tokens);
+
+        Tokens result = authService.login(request);
+
+        assertSame(tokens, result);
+        verify(staffAccessService).loadAndCache(2L);
+        verify(sessionService).createSession(staffPrincipal);
+        assertAuthentication(staffPrincipal);
     }
 
     @ParameterizedTest
     @MethodSource("loginRequests")
     void login_shouldThrowException_whenUserNotFound(LoginRequest request) {
-        configureAndCreateLoginRequest(request, Optional.empty());
+        stubLoginLookup(request, Optional.empty());
 
-        assertThrows(
-                InvalidCredentialsException.class,
-                () -> authService.login(request)
-        );
+        assertThrows(InvalidCredentialsException.class, () -> authService.login(request));
 
-        verifyNoInteractions(
-                passwordEncoder,
-                mapper,
-                sessionService,
-                jwtService
-        );
+        verifyNoInteractions(passwordEncoder, mapper, sessionService, staffAccessService, jwtService);
     }
 
     @ParameterizedTest
     @MethodSource("loginRequests")
     void login_shouldThrowException_whenPasswordIsInvalid(LoginRequest request) {
-        configureAndCreateLoginRequest(request, Optional.of(savedUser));
+        stubLoginLookup(request, Optional.of(savedClient));
+        when(passwordEncoder.matches(request.password(), savedClient.getPasswordHash())).thenReturn(false);
 
-        when(passwordEncoder.matches(
-                request.password(),
-                savedUser.getPasswordHash()
-        )).thenReturn(false);
+        assertThrows(InvalidCredentialsException.class, () -> authService.login(request));
 
-        assertThrows(
-                InvalidCredentialsException.class,
-                () -> authService.login(request)
-        );
-
-        verifyNoInteractions(
-                mapper,
-                sessionService,
-                jwtService
-        );
+        verifyNoInteractions(mapper, sessionService, staffAccessService, jwtService);
     }
 
     @ParameterizedTest
     @MethodSource("loginRequests")
     void login_shouldThrowException_whenUserBlocked(LoginRequest request) {
-        User blockedUser = User.builder()
-                .id(id)
-                .username(username)
-                .email(email)
-                .passwordHash("encoded-password")
-                .role(Role.ROLE_CLIENT)
-                .userStatus(UserStatus.BLOCKED)
-                .build();
+        savedClient.setUserStatus(UserStatus.BLOCKED);
+        stubLoginLookup(request, Optional.of(savedClient));
+        when(passwordEncoder.matches(request.password(), savedClient.getPasswordHash())).thenReturn(true);
 
-        configureAndCreateLoginRequest(request, Optional.of(blockedUser));
+        assertThrows(UserBlockedException.class, () -> authService.login(request));
 
-        when(passwordEncoder.matches(
-                request.password(),
-                blockedUser.getPasswordHash()
-        )).thenReturn(true);
-
-        assertThrows(
-                UserBlockedException.class,
-                () -> authService.login(request)
-        );
-
-        verifyNoInteractions(
-                mapper,
-                sessionService,
-                jwtService
-        );
+        verifyNoInteractions(mapper, sessionService, staffAccessService, jwtService);
     }
 
     @Test
     void register_success() {
-        when(repository.existsByEmail(request.email()))
-                .thenReturn(false);
-        when(repository.existsByUsername(request.username()))
-                .thenReturn(false);
-        when(mapper.toEntity(request))
-                .thenReturn(user);
-        when(passwordEncoder.encode(request.password()))
-                .thenReturn("encoded-password");
-        when(repository.save(user))
-                .thenReturn(savedUser);
+        when(repository.existsByEmailAndDeletedAtIsNull(registerRequest.email())).thenReturn(false);
+        when(repository.existsByUsernameAndDeletedAtIsNull(registerRequest.username())).thenReturn(false);
+        when(mapper.toEntity(registerRequest)).thenReturn(unsavedUser);
+        when(passwordEncoder.encode(registerRequest.password())).thenReturn("encoded-password");
+        when(repository.save(unsavedUser)).thenReturn(savedClient);
 
-        when(mapper.toPrincipal(savedUser))
-                .thenReturn(userPrincipal);
-
-        Session session = new Session(
-                UUID.randomUUID(),
-                savedUser.getId(),
-                UUID.randomUUID(),
-                System.currentTimeMillis(),
-                System.currentTimeMillis() + 60_000
-        );
-
+        Session session = createSession(savedClient.getId());
         Tokens tokens = new Tokens(accessToken, refreshToken);
+        stubCreateSessionWithTokens(savedClient, clientPrincipal, session, tokens);
 
-        configureCreateSessionWithTokens(
-                savedUser,
-                userPrincipal,
-                session,
-                tokens
-        );
-
-        Tokens result = authService.register(request);
+        Tokens result = authService.register(registerRequest);
 
         assertSame(tokens, result);
-
-        assertAuthentication(userPrincipal);
-
-        verify(sessionService).createSession(userPrincipal);
+        assertEquals("encoded-password", unsavedUser.getPasswordHash());
+        assertAuthentication(clientPrincipal);
+        verify(sessionService).createSession(clientPrincipal);
+        verifyNoInteractions(staffAccessService);
     }
 
     @Test
     void register_shouldThrowException_whenEmailAlreadyExists() {
-        when(repository.existsByEmail(request.email()))
-                .thenReturn(true);
+        when(repository.existsByEmailAndDeletedAtIsNull(registerRequest.email())).thenReturn(true);
 
-        assertThrows(
-                EmailAlreadyExistsException.class,
-                () -> authService.register(request)
-        );
+        assertThrows(EmailAlreadyExistsException.class, () -> authService.register(registerRequest));
 
-        verify(repository).existsByEmail(request.email());
+        verify(repository).existsByEmailAndDeletedAtIsNull(registerRequest.email());
         verify(repository, never()).save(any());
     }
 
     @Test
     void register_shouldThrowException_whenUsernameAlreadyExists() {
-        when(repository.existsByEmail(request.email()))
-                .thenReturn(false);
-        when(repository.existsByUsername(request.username()))
-                .thenReturn(true);
+        when(repository.existsByEmailAndDeletedAtIsNull(registerRequest.email())).thenReturn(false);
+        when(repository.existsByUsernameAndDeletedAtIsNull(registerRequest.username())).thenReturn(true);
 
-        assertThrows(
-                UsernameAlreadyExistsException.class,
-                () -> authService.register(request)
-        );
+        assertThrows(UsernameAlreadyExistsException.class, () -> authService.register(registerRequest));
 
-        verify(repository).existsByEmail(request.email());
-        verify(repository).existsByUsername(request.username());
+        verify(repository).existsByEmailAndDeletedAtIsNull(registerRequest.email());
+        verify(repository).existsByUsernameAndDeletedAtIsNull(registerRequest.username());
         verify(repository, never()).save(any());
     }
 
     @Test
-    void refresh_success() {
+    void refresh_success_client() {
         UUID oldJti = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
         UUID newJti = UUID.randomUUID();
 
-        when(jwtService.validateRefresh(refreshToken))
-                .thenReturn(true);
-        when(jwtService.extractJTI(refreshToken))
-                .thenReturn(oldJti);
-        when(jwtService.extractSessionIdRefresh(refreshToken))
-                .thenReturn(sessionId);
-        when(sessionService.validate(sessionId, oldJti))
-                .thenReturn(true);
-        when(jwtService.extractUserIdRefresh(refreshToken))
-                .thenReturn(id);
-        when(repository.findById(id))
-                .thenReturn(Optional.of(savedUser));
-        when(mapper.toPrincipal(savedUser))
-                .thenReturn(userPrincipal);
-        when(sessionService.rotateJTI(sessionId))
-                .thenReturn(newJti);
+        stubValidRefreshToken(oldJti, sessionId, id);
+        when(repository.findById(id)).thenReturn(Optional.of(savedClient));
+        when(mapper.toPrincipal(savedClient)).thenReturn(clientPrincipal);
+        when(sessionService.rotateJTI(sessionId)).thenReturn(newJti);
 
         Tokens tokens = new Tokens(accessToken, refreshToken);
-
-        when(jwtService.generateTokenPair(
-                userPrincipal,
-                sessionId,
-                newJti
-        )).thenReturn(tokens);
+        when(jwtService.generateTokenPair(clientPrincipal, sessionId, newJti)).thenReturn(tokens);
 
         Tokens result = authService.refresh(refreshToken);
 
         assertSame(tokens, result);
-
-        assertAuthentication(userPrincipal);
-
-        verify(jwtService).validateRefresh(refreshToken);
-        verify(sessionService).validate(sessionId, oldJti);
-        verify(repository).findById(id);
+        assertAuthentication(clientPrincipal);
         verify(sessionService).rotateJTI(sessionId);
-        verify(jwtService).generateTokenPair(
-                userPrincipal,
-                sessionId,
-                newJti
-        );
+        verify(jwtService).generateTokenPair(clientPrincipal, sessionId, newJti);
+        verifyNoInteractions(staffAccessService);
+    }
+
+    @Test
+    void refresh_success_staffReloadsCache() {
+        UUID oldJti = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        UUID newJti = UUID.randomUUID();
+
+        savedClient.setRole(Role.ROLE_STAFF);
+        AuthUserPrincipal staffPrincipal = new AuthUserPrincipal(id, Role.ROLE_STAFF, null, List.of());
+
+        stubValidRefreshToken(oldJti, sessionId, id);
+        when(repository.findById(id)).thenReturn(Optional.of(savedClient));
+        when(mapper.toPrincipal(savedClient)).thenReturn(staffPrincipal);
+        when(sessionService.rotateJTI(sessionId)).thenReturn(newJti);
+
+        Tokens tokens = new Tokens(accessToken, refreshToken);
+        when(jwtService.generateTokenPair(staffPrincipal, sessionId, newJti)).thenReturn(tokens);
+
+        Tokens result = authService.refresh(refreshToken);
+
+        assertSame(tokens, result);
+        verify(staffAccessService).loadAndCache(id);
     }
 
     @Test
     void refresh_shouldThrowException_whenRefreshTokenInvalid() {
-        String refreshToken = "invalid-refresh-token";
+        when(jwtService.validateRefresh("invalid-refresh-token")).thenReturn(false);
 
-        when(jwtService.validateRefresh(refreshToken))
-                .thenReturn(false);
+        assertThrows(InvalidCredentialsException.class, () -> authService.refresh("invalid-refresh-token"));
 
-        assertThrows(
-                InvalidCredentialsException.class,
-                () -> authService.refresh(refreshToken)
-        );
-
-        verify(jwtService).validateRefresh(refreshToken);
-
-        verifyNoInteractions(
-                sessionService,
-                repository,
-                mapper
-        );
+        verifyNoInteractions(sessionService, repository, mapper, staffAccessService);
     }
 
     @Test
@@ -344,39 +279,15 @@ public class AuthServiceImplTest {
         UUID oldJti = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
 
-        when(jwtService.validateRefresh(refreshToken))
-                .thenReturn(true);
+        when(jwtService.validateRefresh(refreshToken)).thenReturn(true);
+        when(jwtService.extractJTI(refreshToken)).thenReturn(oldJti);
+        when(jwtService.extractSessionIdRefresh(refreshToken)).thenReturn(sessionId);
+        when(sessionService.validate(sessionId, oldJti)).thenReturn(false);
 
-        when(jwtService.extractJTI(refreshToken))
-                .thenReturn(oldJti);
+        assertThrows(InvalidCredentialsException.class, () -> authService.refresh(refreshToken));
 
-        when(jwtService.extractSessionIdRefresh(refreshToken))
-                .thenReturn(sessionId);
-
-        when(sessionService.validate(sessionId, oldJti))
-                .thenReturn(false);
-
-        assertThrows(
-                InvalidCredentialsException.class,
-                () -> authService.refresh(refreshToken)
-        );
-
-        verify(jwtService).validateRefresh(refreshToken);
-        verify(jwtService).extractJTI(refreshToken);
-        verify(jwtService).extractSessionIdRefresh(refreshToken);
-        verify(sessionService).validate(sessionId, oldJti);
-
-        verifyNoInteractions(
-                repository,
-                mapper
-        );
-
+        verifyNoInteractions(repository, mapper, staffAccessService);
         verify(sessionService, never()).rotateJTI(any());
-        verify(jwtService, never()).generateTokenPair(
-                any(),
-                any(),
-                any()
-        );
     }
 
     @Test
@@ -384,38 +295,43 @@ public class AuthServiceImplTest {
         UUID oldJti = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
 
-        when(jwtService.validateRefresh(refreshToken))
-                .thenReturn(true);
+        stubValidRefreshToken(oldJti, sessionId, id);
+        when(repository.findById(id)).thenReturn(Optional.empty());
 
-        when(jwtService.extractJTI(refreshToken))
-                .thenReturn(oldJti);
-
-        when(jwtService.extractSessionIdRefresh(refreshToken))
-                .thenReturn(sessionId);
-
-        when(sessionService.validate(sessionId, oldJti))
-                .thenReturn(true);
-
-        when(jwtService.extractUserIdRefresh(refreshToken))
-                .thenReturn(id);
-
-        when(repository.findById(id))
-                .thenReturn(Optional.empty());
-
-        assertThrows(
-                InvalidCredentialsException.class,
-                () -> authService.refresh(refreshToken)
-        );
-
-        verify(repository).findById(id);
+        assertThrows(InvalidCredentialsException.class, () -> authService.refresh(refreshToken));
 
         verify(mapper, never()).toPrincipal(any());
         verify(sessionService, never()).rotateJTI(any());
-        verify(jwtService, never()).generateTokenPair(
-                any(),
-                any(),
-                any()
-        );
+    }
+
+    @Test
+    void refresh_shouldThrowException_whenUserIsBlocked() {
+        UUID oldJti = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        savedClient.setUserStatus(UserStatus.BLOCKED);
+
+        stubValidRefreshToken(oldJti, sessionId, id);
+        when(repository.findById(id)).thenReturn(Optional.of(savedClient));
+
+        assertThrows(UserBlockedException.class, () -> authService.refresh(refreshToken));
+
+        verify(sessionService, never()).rotateJTI(any());
+        verifyNoInteractions(staffAccessService);
+    }
+
+    @Test
+    void refresh_shouldThrowException_whenUserIsDeleted() {
+        UUID oldJti = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        savedClient.markDeleted();
+
+        stubValidRefreshToken(oldJti, sessionId, id);
+        when(repository.findById(id)).thenReturn(Optional.of(savedClient));
+
+        assertThrows(UserBlockedException.class, () -> authService.refresh(refreshToken));
+
+        verify(sessionService, never()).rotateJTI(any());
+        verifyNoInteractions(staffAccessService);
     }
 
     @Test
@@ -423,41 +339,19 @@ public class AuthServiceImplTest {
         UUID oldJti = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
 
-        when(jwtService.validateRefresh(refreshToken))
-                .thenReturn(true);
-
-        when(jwtService.extractJTI(refreshToken))
-                .thenReturn(oldJti);
-
-        when(jwtService.extractSessionIdRefresh(refreshToken))
-                .thenReturn(sessionId);
-
-        when(sessionService.validate(sessionId, oldJti))
-                .thenReturn(true);
-
-        when(jwtService.extractUserIdRefresh(refreshToken))
-                .thenReturn(id);
+        stubValidRefreshToken(oldJti, sessionId, id);
 
         authService.logout(refreshToken);
 
-        verify(jwtService).validateRefresh(refreshToken);
-        verify(jwtService).extractJTI(refreshToken);
-        verify(jwtService).extractSessionIdRefresh(refreshToken);
-        verify(sessionService).validate(sessionId, oldJti);
         verify(sessionService).deleteSession(sessionId, id);
     }
 
     @Test
     void logout_shouldThrowException_whenRefreshTokenInvalid() {
-        when(jwtService.validateRefresh(refreshToken))
-                .thenReturn(false);
+        when(jwtService.validateRefresh(refreshToken)).thenReturn(false);
 
-        assertThrows(
-                InvalidCredentialsException.class,
-                () -> authService.logout(refreshToken)
-        );
+        assertThrows(InvalidCredentialsException.class, () -> authService.logout(refreshToken));
 
-        verify(jwtService).validateRefresh(refreshToken);
         verifyNoInteractions(sessionService);
     }
 
@@ -466,64 +360,68 @@ public class AuthServiceImplTest {
         UUID oldJti = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
 
-        when(jwtService.validateRefresh(refreshToken))
-                .thenReturn(true);
+        when(jwtService.validateRefresh(refreshToken)).thenReturn(true);
+        when(jwtService.extractJTI(refreshToken)).thenReturn(oldJti);
+        when(jwtService.extractSessionIdRefresh(refreshToken)).thenReturn(sessionId);
+        when(sessionService.validate(sessionId, oldJti)).thenReturn(false);
 
-        when(jwtService.extractJTI(refreshToken))
-                .thenReturn(oldJti);
+        assertThrows(InvalidCredentialsException.class, () -> authService.logout(refreshToken));
 
-        when(jwtService.extractSessionIdRefresh(refreshToken))
-                .thenReturn(sessionId);
-
-        when(sessionService.validate(sessionId, oldJti))
-                .thenReturn(false);
-
-        assertThrows(
-                InvalidCredentialsException.class,
-                () -> authService.logout(refreshToken)
-        );
-
-        verify(jwtService).validateRefresh(refreshToken);
-        verify(sessionService).validate(sessionId, oldJti);
         verify(sessionService, never()).deleteSession(any(), any());
     }
 
-    private void configureAndCreateLoginRequest(LoginRequest request, Optional<User> userOptional) {
+    private void stubLoginLookup(LoginRequest request, Optional<User> userOptional) {
         if (request.login().contains("@")) {
-            when(repository.findByEmail(request.login()))
-                    .thenReturn(userOptional);
+            when(repository.findByEmailAndDeletedAtIsNull(request.login())).thenReturn(userOptional);
         } else {
-            when(repository.findByUsername(request.login()))
-                    .thenReturn(userOptional);
+            when(repository.findByUsernameAndDeletedAtIsNull(request.login())).thenReturn(userOptional);
         }
     }
 
-    private void configureCreateSessionWithTokens(
+    private void stubValidRefreshToken(UUID jti, UUID sessionId, Long userId) {
+        when(jwtService.validateRefresh(refreshToken)).thenReturn(true);
+        when(jwtService.extractJTI(refreshToken)).thenReturn(jti);
+        when(jwtService.extractSessionIdRefresh(refreshToken)).thenReturn(sessionId);
+        when(sessionService.validate(sessionId, jti)).thenReturn(true);
+        when(jwtService.extractUserIdRefresh(refreshToken)).thenReturn(userId);
+    }
+
+    private void stubCreateSessionWithTokens(
             User saved,
-            UserPrincipal principal,
+            AuthUserPrincipal principal,
             Session session,
             Tokens expectedTokens
     ) {
-        when(mapper.toPrincipal(saved))
-                .thenReturn(principal);
-
-        when(sessionService.createSession(principal))
-                .thenReturn(session);
-
-        when(jwtService.generateTokenPair(
-                principal,
-                session.getSessionId(),
-                session.getJti()
-        )).thenReturn(expectedTokens);
+        when(mapper.toPrincipal(saved)).thenReturn(principal);
+        when(sessionService.createSession(principal)).thenReturn(session);
+        when(jwtService.generateTokenPair(principal, session.getSessionId(), session.getJti()))
+                .thenReturn(expectedTokens);
     }
 
-    private void assertAuthentication(UserPrincipal expectedPrincipal) {
-        Authentication authentication =
-                SecurityContextHolder.getContext().getAuthentication();
+    private Session createSession(Long userId) {
+        return new Session(
+                UUID.randomUUID(),
+                userId,
+                UUID.randomUUID(),
+                System.currentTimeMillis(),
+                System.currentTimeMillis() + 60_000
+        );
+    }
 
+    private void assertAuthentication(AuthUserPrincipal expectedPrincipal) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         assertNotNull(authentication);
         assertEquals(expectedPrincipal, authentication.getPrincipal());
-        assertEquals(expectedPrincipal.getAuthorities(),
-                authentication.getAuthorities());
+
+        List<String> actualRoles = authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .toList();
+        List<String> expectedRoles = expectedPrincipal.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .toList();
+
+        assertThat(actualRoles)
+                .containsExactlyInAnyOrderElementsOf(expectedRoles);
+
     }
 }

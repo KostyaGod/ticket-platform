@@ -9,6 +9,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.HashOperations;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.SetOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -17,6 +18,7 @@ import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -49,11 +51,8 @@ public class RedisSessionRepositoryTest {
 
     @Test
     void save_success() {
-        when(redisTemplate.opsForHash())
-                .thenReturn(hashOperations);
-
-        when(redisTemplate.opsForSet())
-                .thenReturn(setOperations);
+        when(redisTemplate.opsForHash()).thenReturn(hashOperations);
+        when(redisTemplate.opsForSet()).thenReturn(setOperations);
 
         repository.save(session);
 
@@ -82,6 +81,7 @@ public class RedisSessionRepositoryTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void updateJti_success() {
         UUID newJti = UUID.randomUUID();
 
@@ -105,6 +105,7 @@ public class RedisSessionRepositoryTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void updateJti_shouldThrowException_whenSessionMissing() {
         UUID newJti = UUID.randomUUID();
 
@@ -130,18 +131,13 @@ public class RedisSessionRepositoryTest {
                 "expiresAt", String.valueOf(session.getExpiresAt())
         );
 
-        when(redisTemplate.opsForHash())
-                .thenReturn(hashOperations);
-
-        when(hashOperations.entries(SESSION_KEY_PREFIX + session.getSessionId()))
-                .thenReturn(data);
+        when(redisTemplate.opsForHash()).thenReturn(hashOperations);
+        when(hashOperations.entries(SESSION_KEY_PREFIX + session.getSessionId())).thenReturn(data);
 
         Optional<Session> result = repository.findById(session.getSessionId());
 
         assertTrue(result.isPresent());
-
         Session found = result.get();
-
         assertEquals(session.getSessionId(), found.getSessionId());
         assertEquals(session.getUserId(), found.getUserId());
         assertEquals(session.getJti(), found.getJti());
@@ -151,12 +147,8 @@ public class RedisSessionRepositoryTest {
 
     @Test
     void findById_shouldReturnEmptyOptional_whenEmptyData() {
-        when(redisTemplate.opsForHash())
-                .thenReturn(hashOperations);
-
-        when(hashOperations.entries(
-                SESSION_KEY_PREFIX + session.getSessionId()
-        )).thenReturn(Map.of());
+        when(redisTemplate.opsForHash()).thenReturn(hashOperations);
+        when(hashOperations.entries(SESSION_KEY_PREFIX + session.getSessionId())).thenReturn(Map.of());
 
         Optional<Session> result = repository.findById(session.getSessionId());
 
@@ -165,20 +157,14 @@ public class RedisSessionRepositoryTest {
 
     @Test
     void delete_success() {
-        when(redisTemplate.opsForSet())
-                .thenReturn(setOperations);
-
-        when(setOperations.isMember(
-                SESSION_KEY_PREFIX + session.getSessionId(),
-                USER_KEY_PREFIX + session.getUserId()
-        )).thenReturn(Boolean.TRUE);
+        when(redisTemplate.opsForHash()).thenReturn(hashOperations);
+        when(redisTemplate.opsForSet()).thenReturn(setOperations);
+        when(hashOperations.get(SESSION_KEY_PREFIX + session.getSessionId(), "userId"))
+                .thenReturn(session.getUserId().toString());
 
         repository.delete(session.getSessionId(), session.getUserId());
 
-        verify(redisTemplate).delete(
-                SESSION_KEY_PREFIX + session.getSessionId()
-        );
-
+        verify(redisTemplate).delete(SESSION_KEY_PREFIX + session.getSessionId());
         verify(setOperations).remove(
                 USER_KEY_PREFIX + session.getUserId(),
                 session.getSessionId().toString()
@@ -187,36 +173,24 @@ public class RedisSessionRepositoryTest {
 
     @Test
     void delete_shouldThrowException_whenSessionIdDoesNotBelongToUserId() {
-        when(redisTemplate.opsForSet())
-                .thenReturn(setOperations);
-
-        when(setOperations.isMember(
-                SESSION_KEY_PREFIX + session.getSessionId(),
-                USER_KEY_PREFIX + session.getUserId()
-        )).thenReturn(Boolean.FALSE);
+        when(redisTemplate.opsForHash()).thenReturn(hashOperations);
+        when(hashOperations.get(SESSION_KEY_PREFIX + session.getSessionId(), "userId"))
+                .thenReturn("999");
 
         assertThrows(
                 SessionNotFoundException.class,
-                () -> repository.delete(
-                        session.getSessionId(),
-                        session.getUserId())
+                () -> repository.delete(session.getSessionId(), session.getUserId())
         );
 
-        verify(redisTemplate, never())
-                .delete(anyString());
-        verify(setOperations, never())
-                .remove(any());
+        verify(redisTemplate, never()).delete(anyString());
+        verifyNoInteractions(setOperations);
     }
 
     @Test
     void existsBySessionIdAndUserId_success() {
-        when(redisTemplate.opsForSet())
-                .thenReturn(setOperations);
-
-        when(setOperations.isMember(
-                SESSION_KEY_PREFIX + session.getSessionId(),
-                USER_KEY_PREFIX + session.getUserId()
-        )).thenReturn(Boolean.TRUE);
+        when(redisTemplate.opsForHash()).thenReturn(hashOperations);
+        when(hashOperations.get(SESSION_KEY_PREFIX + session.getSessionId(), "userId"))
+                .thenReturn(session.getUserId().toString());
 
         boolean result = repository.existsBySessionIdAndUserId(
                 session.getSessionId(),
@@ -227,102 +201,74 @@ public class RedisSessionRepositoryTest {
     }
 
     @Test
-    void findSessionIdsByUserId_success() {
-        UUID secondSessionId = UUID.randomUUID();
-
-        when(redisTemplate.opsForSet())
-                .thenReturn(setOperations);
-
-        Set<String> set = new HashSet<>();
+    void findSessionIdsByUserId_success_filtersAndCleansUpExpired() {
+        UUID expiredSessionId = UUID.randomUUID();
+        Set<String> set = new LinkedHashSet<>();
         set.add(session.getSessionId().toString());
-        set.add(secondSessionId.toString());
+        set.add(expiredSessionId.toString());
 
-        when(setOperations.members(USER_KEY_PREFIX + session.getUserId()))
-                .thenReturn(set);
+        when(redisTemplate.opsForSet()).thenReturn(setOperations);
+        when(setOperations.members(USER_KEY_PREFIX + session.getUserId())).thenReturn(set);
+        when(redisTemplate.executePipelined(any(RedisCallback.class)))
+                .thenReturn(List.of(Boolean.TRUE, Boolean.FALSE));
 
-        when(redisTemplate.hasKey(any()))
-                .thenReturn(Boolean.TRUE);
+        Set<UUID> result = repository.findSessionIdsByUserId(session.getUserId());
 
-        Set<UUID> result =
-                repository.findSessionIdsByUserId(session.getUserId());
-
-        assertEquals(
-                Set.of(session.getSessionId(), secondSessionId),
-                result
-        );
+        assertEquals(Set.of(session.getSessionId()), result);
+        verify(setOperations).remove(USER_KEY_PREFIX + session.getUserId(), expiredSessionId.toString());
     }
 
     @Test
     void findSessionIdsByUserId_shouldReturnEmptySet_whenNoSessions() {
-        when(redisTemplate.opsForSet())
-                .thenReturn(setOperations);
+        when(redisTemplate.opsForSet()).thenReturn(setOperations);
+        when(setOperations.members(USER_KEY_PREFIX + session.getUserId())).thenReturn(null);
 
-        when(setOperations.members(USER_KEY_PREFIX + session.getUserId()))
-                .thenReturn(null);
-
-        Set<UUID> result =
-                repository.findSessionIdsByUserId(session.getUserId());
+        Set<UUID> result = repository.findSessionIdsByUserId(session.getUserId());
 
         assertTrue(result.isEmpty());
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void deleteAllByUserId_success() {
         UUID secondSessionId = UUID.randomUUID();
-
-        when(redisTemplate.opsForSet())
-                .thenReturn(setOperations);
-
         Set<String> set = new HashSet<>();
         set.add(session.getSessionId().toString());
         set.add(secondSessionId.toString());
 
-        when(setOperations.members(USER_KEY_PREFIX + session.getUserId()))
-                .thenReturn(set);
-
-        when(redisTemplate.hasKey(any()))
-                .thenReturn(Boolean.TRUE);
+        when(redisTemplate.opsForSet()).thenReturn(setOperations);
+        when(setOperations.members(USER_KEY_PREFIX + session.getUserId())).thenReturn(set);
 
         repository.deleteAllByUserId(session.getUserId());
 
-        ArgumentCaptor<List<String>> keysCaptor = ArgumentCaptor.forClass(List.class);
-
+        ArgumentCaptor<Collection<String>> keysCaptor = ArgumentCaptor.forClass(Collection.class);
         verify(redisTemplate).delete(keysCaptor.capture());
 
         assertThat(keysCaptor.getValue())
                 .containsExactlyInAnyOrder(
                         SESSION_KEY_PREFIX + session.getSessionId(),
-                        SESSION_KEY_PREFIX + secondSessionId
+                        SESSION_KEY_PREFIX + secondSessionId,
+                        USER_KEY_PREFIX + session.getUserId()
                 );
-
-        verify(redisTemplate).delete(
-                USER_KEY_PREFIX + session.getUserId()
-        );
     }
 
     @Test
-    void deleteAllByUserId_shouldDoNothing_whenNoSessions() {
-        when(redisTemplate.opsForSet())
-                .thenReturn(setOperations);
-
-        when(setOperations.members(USER_KEY_PREFIX + session.getUserId()))
-                .thenReturn(null);
+    void deleteAllByUserId_whenNoSessions_deletesUserKey() {
+        when(redisTemplate.opsForSet()).thenReturn(setOperations);
+        when(setOperations.members(USER_KEY_PREFIX + session.getUserId())).thenReturn(null);
 
         repository.deleteAllByUserId(session.getUserId());
 
-        verify(redisTemplate, never()).delete(anyString());
+        verify(redisTemplate).delete(USER_KEY_PREFIX + session.getUserId());
     }
 
     @Test
-    void deleteAllByUserId_shouldDoNothing_whenSessionSetIsEmpty() {
-        when(redisTemplate.opsForSet())
-                .thenReturn(setOperations);
-
-        when(setOperations.members(USER_KEY_PREFIX + session.getUserId()))
-                .thenReturn(Set.of());
+    void deleteAllByUserId_whenSessionSetIsEmpty_deletesUserKey() {
+        when(redisTemplate.opsForSet()).thenReturn(setOperations);
+        when(setOperations.members(USER_KEY_PREFIX + session.getUserId())).thenReturn(Set.of());
 
         repository.deleteAllByUserId(session.getUserId());
 
-        verify(redisTemplate, never()).delete(anyString());
+        verify(redisTemplate).delete(USER_KEY_PREFIX + session.getUserId());
     }
 }
