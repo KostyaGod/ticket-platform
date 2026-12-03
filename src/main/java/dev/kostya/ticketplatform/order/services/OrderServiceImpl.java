@@ -53,13 +53,18 @@ public class OrderServiceImpl implements OrderService {
     private final OrderMapper orderMapper;
 
     @Override
-    public CheckoutAcceptedResponse checkout(Long userId, Role role, CheckoutRequest request) {
+    public CheckoutAcceptedResponse checkout(
+            Long sessionId,
+            Long userId,
+            Role role,
+            CheckoutRequest request
+    ) {
         if (request.paymentMethod() == PaymentMethod.CASH) {
             throw new BadRequestException("Cash payment is available only at the box office");
         }
 
         OrderDetailsResponse details = initiateCheckout(
-                request.sessionId(),
+                sessionId,
                 request.ticketIds(),
                 userId,
                 role,
@@ -153,9 +158,13 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
-    public OrderDetailsResponse cashierCheckout(Long cashierId, Role role, CashierCheckoutRequest request) {
+    public OrderDetailsResponse cashierCheckout(
+            Long sessionId,
+            Long cashierId,
+            Role role,
+            CashierCheckoutRequest request) {
         return initiateCheckout(
-                request.sessionId(),
+                sessionId,
                 request.ticketIds(),
                 cashierId,
                 role,

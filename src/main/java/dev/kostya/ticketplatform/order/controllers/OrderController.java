@@ -49,13 +49,14 @@ public class OrderController {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @PreAuthorize("hasRole('CLIENT')")
-    @PostMapping("/checkout")
+    @PostMapping("/sessions/{sessionId}/checkout")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public CheckoutAcceptedResponse checkout(
+            @PathVariable Long sessionId,
             @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody CheckoutRequest request
     ) {
-        return orderService.checkout(principal.getId(), principal.getRole(), request);
+        return orderService.checkout(sessionId, principal.getId(), principal.getRole(), request);
     }
 
     @Operation(
@@ -131,13 +132,14 @@ public class OrderController {
             description = "Резервирует удержанные кассиром места и асинхронно запускает оплату (включая CASH). Статус проверяйте через GET /orders/{orderId}"
     )
     @PreAuthorize("hasRole('CASHIER')")
-    @PostMapping("/cashier/checkout")
+    @PostMapping("/sessions/{sessionId}/cashier/checkout")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public OrderDetailsResponse cashierCheckout(
+            @PathVariable Long sessionId,
             @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody CashierCheckoutRequest request
     ) {
-        return orderService.cashierCheckout(principal.getId(), principal.getRole(), request);
+        return orderService.cashierCheckout(sessionId, principal.getId(), principal.getRole(), request);
     }
 
     @Operation(

@@ -72,22 +72,22 @@ class OrderServiceImplTest {
 
     @Test
     void checkout_cashPayment_throwsBadRequestException() {
-        CheckoutRequest request = new CheckoutRequest(1L, Set.of(10L), PaymentMethod.CASH, false);
+        CheckoutRequest request = new CheckoutRequest(Set.of(10L), PaymentMethod.CASH, false);
 
         assertThrows(BadRequestException.class,
-                () -> orderService.checkout(5L, Role.ROLE_CLIENT, request));
+                () -> orderService.checkout(1L, 5L, Role.ROLE_CLIENT, request));
 
         verifyNoInteractions(roomAccessValidator, seatHoldRepository, transactionHelper);
     }
 
     @Test
     void checkout_holdNotOwnedByUser_throwsConflictException() {
-        CheckoutRequest request = new CheckoutRequest(1L, Set.of(10L, 11L), PaymentMethod.CARD, false);
+        CheckoutRequest request = new CheckoutRequest(Set.of(10L, 11L), PaymentMethod.CARD, false);
         when(seatHoldRepository.findFirstNotOwnedByUser(1L, 5L, Set.of(10L, 11L)))
                 .thenReturn(Optional.of(11L));
 
         assertThrows(ConflictException.class,
-                () -> orderService.checkout(5L, Role.ROLE_CLIENT, request));
+                () -> orderService.checkout(1L, 5L, Role.ROLE_CLIENT, request));
 
         verify(roomAccessValidator).validateAccess(1L, 5L, Role.ROLE_CLIENT);
         verifyNoInteractions(transactionHelper);
@@ -95,7 +95,7 @@ class OrderServiceImplTest {
 
     @Test
     void checkout_success_createsPendingOrderAndMapsAcceptedResponse() {
-        CheckoutRequest request = new CheckoutRequest(1L, Set.of(10L), PaymentMethod.CARD, false);
+        CheckoutRequest request = new CheckoutRequest(Set.of(10L), PaymentMethod.CARD, false);
         OrderDetailsResponse details = new OrderDetailsResponse(
                 100L, "ORD-20260601-AAA", 5L, null, new BigDecimal("1500.00"),
                 BigDecimal.ZERO, OrderStatus.PENDING_PAYMENT, null, Instant.now(), List.of(), null
@@ -109,7 +109,7 @@ class OrderServiceImplTest {
                 .thenReturn(details);
         when(orderMapper.toCheckoutAccepted(details)).thenReturn(accepted);
 
-        CheckoutAcceptedResponse result = orderService.checkout(5L, Role.ROLE_CLIENT, request);
+        CheckoutAcceptedResponse result = orderService.checkout(1L, 5L, Role.ROLE_CLIENT, request);
 
         assertSame(accepted, result);
         verify(roomAccessValidator).validateAccess(1L, 5L, Role.ROLE_CLIENT);
@@ -117,7 +117,7 @@ class OrderServiceImplTest {
 
     @Test
     void cashierCheckout_cashAllowedAndPassesCashierAndCustomerIds() {
-        CashierCheckoutRequest request = new CashierCheckoutRequest(1L, Set.of(10L), PaymentMethod.CASH, 42L, false);
+        CashierCheckoutRequest request = new CashierCheckoutRequest(Set.of(10L), PaymentMethod.CASH, 42L, false);
         OrderDetailsResponse details = new OrderDetailsResponse(
                 101L, "ORD-20260601-BBB", 42L, 7L, new BigDecimal("1000.00"),
                 BigDecimal.ZERO, OrderStatus.PENDING_PAYMENT, null, Instant.now(), List.of(), null
@@ -127,7 +127,7 @@ class OrderServiceImplTest {
         when(transactionHelper.createPendingOrder(1L, Set.of(10L), 42L, 7L, PaymentMethod.CASH, false))
                 .thenReturn(details);
 
-        OrderDetailsResponse result = orderService.cashierCheckout(7L, Role.ROLE_STAFF, request);
+        OrderDetailsResponse result = orderService.cashierCheckout(1L, 7L, Role.ROLE_STAFF, request);
 
         assertSame(details, result);
         verify(roomAccessValidator).validateAccess(1L, 7L, Role.ROLE_STAFF);
@@ -326,3 +326,4 @@ class OrderServiceImplTest {
         verifyNoInteractions(eventPublisher);
     }
 }
+

@@ -2,7 +2,9 @@ package dev.kostya.ticketplatform.auth.security;
 
 import dev.kostya.ticketplatform.auth.security.handler.CustomAccessDeniedHandler;
 import dev.kostya.ticketplatform.auth.security.handler.CustomAuthenticationEntryPoint;
+import dev.kostya.ticketplatform.waitingroom.security.QueueTokenFilter;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -34,6 +36,7 @@ public class SecurityConfig {
     private final CustomAuthenticationEntryPoint authenticationEntryPoint;
     private final CustomAccessDeniedHandler accessDeniedHandler;
     private final JwtAuthenticationFilter jwtFilter;
+    private final QueueTokenFilter queueTokenFilter;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -53,12 +56,30 @@ public class SecurityConfig {
                         jwtFilter,
                         UsernamePasswordAuthenticationFilter.class
                 )
+                .addFilterAfter(
+                        queueTokenFilter,
+                        UsernamePasswordAuthenticationFilter.class
+                )
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler)
                 );
 
-
         return http.build();
+    }
+
+    @Bean
+    public FilterRegistrationBean<QueueTokenFilter> queueTokenFilterRegistration(QueueTokenFilter filter) {
+        FilterRegistrationBean<QueueTokenFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
+    public FilterRegistrationBean<JwtAuthenticationFilter> jwtFilterRegistration(JwtAuthenticationFilter filter) {
+        FilterRegistrationBean<JwtAuthenticationFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+
     }
 }

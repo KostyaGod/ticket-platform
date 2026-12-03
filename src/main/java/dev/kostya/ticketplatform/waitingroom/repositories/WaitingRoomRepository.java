@@ -11,7 +11,9 @@ public interface WaitingRoomRepository {
             Long sessionId,
             Long userId,
             QueueType queueType,
-            WaitingRoomStatus waitingRoomStatus
+            int maxActive,
+            long admissionTtlMs,
+            long nowMs
     );
 
     int promoteBatch(
@@ -28,8 +30,6 @@ public interface WaitingRoomRepository {
             QueueType queueType,
             long nowMs
     );
-
-    boolean hasActiveAccess(Long sessionId, Long userId, long nowMs);
 
     void leave(Long sessionId, Long userId);
 
