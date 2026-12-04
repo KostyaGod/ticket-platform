@@ -98,11 +98,11 @@ public class RedisWaitingRoomSessionCache implements WaitingRoomSessionCache {
     }
 
     @Override
-    public void updateIfPresent(WaitingRoomSessionInfo info) {
+    public boolean updateIfPresent(WaitingRoomSessionInfo info) {
         Instant syncedAt = info.syncedAt() != null
                 ? info.syncedAt()
-                : Instant.EPOCH;
-        redisTemplate.execute(
+                : Instant.now();
+        Long result = redisTemplate.execute(
                 UPDATE_IF_PRESENT_SCRIPT,
                 List.of( metaKey( info.sessionId() ) ),
                 String.valueOf(info.organizationId()),
@@ -113,6 +113,8 @@ public class RedisWaitingRoomSessionCache implements WaitingRoomSessionCache {
                 String.valueOf(syncedAt.toEpochMilli()),
                 String.valueOf(FOUND_TTL.toSeconds())
         );
+
+        return result == null || result >= 0L;
     }
 
     private Long parseLong(Object value) {

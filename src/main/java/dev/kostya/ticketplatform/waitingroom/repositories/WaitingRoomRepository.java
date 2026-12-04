@@ -37,6 +37,8 @@ public interface WaitingRoomRepository {
 
     Set<Long> getActiveSessionIds();
 
+    void closeSession(Long sessionId);
+
     record JoinResult(
             boolean admitted,
             long expiresAtMs,

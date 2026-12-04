@@ -7,6 +7,5 @@ import java.util.Optional;
 public interface WaitingRoomSessionMetadataService {
     Optional<WaitingRoomSessionInfo> resolve(Long sessionId);
     WaitingRoomSessionInfo getRequiredSession(Long sessionId);
-    void applySessionUpdate(WaitingRoomSessionInfo updatedInfo);
-
+    boolean applySessionUpdate(WaitingRoomSessionInfo updatedInfo);
 }

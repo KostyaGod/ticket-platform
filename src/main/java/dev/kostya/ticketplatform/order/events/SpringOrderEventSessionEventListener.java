@@ -15,7 +15,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Component
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "app.messaging.transport", havingValue = "spring", matchIfMissing = true)
-public class SpringEventSessionEventListener {
+public class SpringOrderEventSessionEventListener {
     private final OrderSessionSnapshotService snapshotService;
 
     @Async(AsyncConfig.DOMAIN_EVENT_EXECUTOR)

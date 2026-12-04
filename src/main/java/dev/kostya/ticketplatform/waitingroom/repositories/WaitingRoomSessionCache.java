@@ -12,5 +12,5 @@ public interface WaitingRoomSessionCache {
     CacheLookupResult findBySessionId(Long sessionId);
     void saveFound(WaitingRoomSessionInfo info);
     void saveNotFound(Long sessionId);
-    void updateIfPresent(WaitingRoomSessionInfo info);
+    boolean updateIfPresent(WaitingRoomSessionInfo info);
 }

@@ -45,4 +45,15 @@ public record WaitingRoomStatusResponse(
         );
     }
 
+    public static WaitingRoomStatusResponse salesClosed() {
+        return new WaitingRoomStatusResponse(
+                WaitingRoomStatus.SALES_CLOSED,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+    }
+
 }

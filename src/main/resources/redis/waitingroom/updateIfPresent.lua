@@ -16,7 +16,7 @@ end
 local currentSyncedAt = tonumber(redis.call('HGET', sessionKey, 'syncedAt') or '0')
 local incomingSyncedAt = tonumber(ARGV[6])
 if incomingSyncedAt < currentSyncedAt then
-    return 0
+    return -1
 end
 
 redis.call('HSET', sessionKey,

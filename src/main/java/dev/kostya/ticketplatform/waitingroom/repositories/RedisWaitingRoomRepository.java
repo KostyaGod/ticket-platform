@@ -170,6 +170,19 @@ public class RedisWaitingRoomRepository implements WaitingRoomRepository {
                 .collect(Collectors.toSet());
     }
 
+    @Override
+    public void closeSession(Long sessionId) {
+        redisTemplate.delete(List.of(
+                activeKey( sessionId ),
+                queueKey(sessionId, QueueType.CLIENT),
+                queueKey(sessionId, QueueType.CASHIER)
+        ));
+        redisTemplate.opsForSet().remove(
+                ACTIVE_SESSIONS_KEY,
+                String.valueOf(sessionId)
+        );
+    }
+
     private String activeKey(Long sessionId) {
         return "wr:{session:" + sessionId + "}:active";
     }

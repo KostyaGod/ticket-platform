@@ -35,12 +35,13 @@ public class WaitingRoomSessionMetadataServiceImpl implements WaitingRoomSession
     }
 
     @Override
-    public void applySessionUpdate(WaitingRoomSessionInfo updatedInfo) {
+    public boolean applySessionUpdate(WaitingRoomSessionInfo updatedInfo) {
         try {
-            sessionCache.updateIfPresent( updatedInfo );
+            return sessionCache.updateIfPresent( updatedInfo );
         } catch (Exception ex) {
             log.warn("Failed to update waiting room session cache for session {}: {}",
                     updatedInfo.sessionId(), ex.getMessage(), ex);
+            return false;
         }
     }
 
