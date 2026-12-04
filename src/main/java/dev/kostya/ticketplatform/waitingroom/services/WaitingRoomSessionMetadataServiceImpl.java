@@ -9,6 +9,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static dev.kostya.ticketplatform.waitingroom.repositories.WaitingRoomSessionCache.CacheLookupResult;
 
@@ -18,13 +21,14 @@ import static dev.kostya.ticketplatform.waitingroom.repositories.WaitingRoomSess
 public class WaitingRoomSessionMetadataServiceImpl implements WaitingRoomSessionMetadataService {
     private final WaitingRoomSessionCache sessionCache;
     private final WaitingRoomSessionProvider sessionProvider;
+    private final ConcurrentHashMap<Long, CompletableFuture<Optional<WaitingRoomSessionInfo>>> inFlightLoads = new ConcurrentHashMap<>();
 
     @Override
     public Optional<WaitingRoomSessionInfo> resolve(Long sessionId) {
         return switch (sessionCache.findBySessionId( sessionId )) {
             case CacheLookupResult.Found(var info) ->  Optional.of( info );
             case CacheLookupResult.NotFound() -> Optional.empty();
-            case CacheLookupResult.Miss() -> loadAndCache( sessionId );
+            case CacheLookupResult.Miss() -> loadAndCacheSingleflight( sessionId );
         };
     }
 
@@ -41,7 +45,40 @@ public class WaitingRoomSessionMetadataServiceImpl implements WaitingRoomSession
         } catch (Exception ex) {
             log.warn("Failed to update waiting room session cache for session {}: {}",
                     updatedInfo.sessionId(), ex.getMessage(), ex);
-            return false;
+            return true;
+        }
+    }
+
+    private Optional<WaitingRoomSessionInfo> loadAndCacheSingleflight(Long sessionId) {
+        CompletableFuture<Optional<WaitingRoomSessionInfo>> ownFuture = new CompletableFuture<>();
+        CompletableFuture<Optional<WaitingRoomSessionInfo>> existing
+                = inFlightLoads.putIfAbsent( sessionId, ownFuture  );
+        if  (existing != null) {
+            return awaitResult( existing );
+        }
+
+        try {
+            Optional<WaitingRoomSessionInfo> loaded = loadAndCache( sessionId );
+            ownFuture.complete(loaded);
+            return loaded;
+        } catch (Throwable ex) {
+            ownFuture.completeExceptionally( ex );
+            throw ex;
+        } finally {
+            inFlightLoads.remove( sessionId, ownFuture );
+        }
+    }
+
+    private Optional<WaitingRoomSessionInfo> awaitResult(
+            CompletableFuture<Optional<WaitingRoomSessionInfo>> future
+    ) {
+        try {
+            return future.join();
+        } catch (CompletionException ex) {
+            if (ex.getCause() instanceof RuntimeException runtimeEx) {
+                throw runtimeEx;
+            }
+            throw ex;
         }
     }
 
