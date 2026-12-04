@@ -7,7 +7,7 @@ import dev.kostya.ticketplatform.event.dto.response.SessionDetailsResponse;
 import dev.kostya.ticketplatform.event.dto.response.SessionShortResponse;
 import dev.kostya.ticketplatform.event.entity.*;
 import dev.kostya.ticketplatform.common.enums.EntityStatus;
-import dev.kostya.ticketplatform.event.enums.EventSessionStatus;
+import dev.kostya.ticketplatform.common.enums.EventSessionStatus;
 import dev.kostya.ticketplatform.event.integration.dto.EventSessionSyncDto;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -127,7 +127,7 @@ public interface EventSessionRepository
         FROM EventSession s
         WHERE s.hall.id = :hallId
           AND s.deletedAt IS NULL
-          AND s.eventStatus <> dev.kostya.ticketplatform.event.enums.EventSessionStatus.CANCELLED
+          AND s.eventStatus <> dev.kostya.ticketplatform.common.enums.EventSessionStatus.CANCELLED
           AND s.startAt < :endAt
           AND s.endAt > :startAt
         """)
@@ -143,7 +143,7 @@ public interface EventSessionRepository
         WHERE s.hall.id = :hallId
           AND s.id <> :excludeId
           AND s.deletedAt IS NULL
-          AND s.eventStatus <> dev.kostya.ticketplatform.event.enums.EventSessionStatus.CANCELLED
+          AND s.eventStatus <> dev.kostya.ticketplatform.common.enums.EventSessionStatus.CANCELLED
           AND s.startAt < :endAt
           AND s.endAt > :startAt
         """)
@@ -160,7 +160,7 @@ public interface EventSessionRepository
         WHERE s.event.id = :eventId
           AND s.deletedAt IS NULL
           AND s.status = dev.kostya.ticketplatform.common.enums.EntityStatus.ACTIVE
-          AND s.eventStatus = dev.kostya.ticketplatform.event.enums.EventSessionStatus.SCHEDULED
+          AND s.eventStatus = dev.kostya.ticketplatform.common.enums.EventSessionStatus.SCHEDULED
         ORDER BY s.startAt ASC
         """)
     List<Instant> findStartTimesByEventId(@Param("eventId") Long eventId);
@@ -171,7 +171,7 @@ public interface EventSessionRepository
         WHERE s.event.id = :eventId
           AND s.deletedAt IS NULL
           AND s.status = dev.kostya.ticketplatform.common.enums.EntityStatus.ACTIVE
-          AND s.eventStatus = dev.kostya.ticketplatform.event.enums.EventSessionStatus.SCHEDULED
+          AND s.eventStatus = dev.kostya.ticketplatform.common.enums.EventSessionStatus.SCHEDULED
           AND s.startAt >= :from
         ORDER BY s.startAt ASC
         """)
@@ -186,7 +186,7 @@ public interface EventSessionRepository
         WHERE s.event.id = :eventId
           AND s.deletedAt IS NULL
           AND s.status = dev.kostya.ticketplatform.common.enums.EntityStatus.ACTIVE
-          AND s.eventStatus = dev.kostya.ticketplatform.event.enums.EventSessionStatus.SCHEDULED
+          AND s.eventStatus = dev.kostya.ticketplatform.common.enums.EventSessionStatus.SCHEDULED
           AND s.startAt <= :to
         ORDER BY s.startAt ASC
         """)
@@ -201,7 +201,7 @@ public interface EventSessionRepository
         WHERE s.event.id = :eventId
           AND s.deletedAt IS NULL
           AND s.status = dev.kostya.ticketplatform.common.enums.EntityStatus.ACTIVE
-          AND s.eventStatus = dev.kostya.ticketplatform.event.enums.EventSessionStatus.SCHEDULED
+          AND s.eventStatus = dev.kostya.ticketplatform.common.enums.EventSessionStatus.SCHEDULED
           AND s.startAt BETWEEN :from AND :to
         ORDER BY s.startAt ASC
         """)

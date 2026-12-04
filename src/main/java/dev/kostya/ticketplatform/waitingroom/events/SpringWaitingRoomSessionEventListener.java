@@ -31,7 +31,7 @@ public class SpringWaitingRoomSessionEventListener implements WaitingRoomSession
                 event.eventSessionId(),
                 event.organizationId(),
                 event.venueId(),
-                event.scheduled(),
+                event.isOpenableForSales(),
                 event.salesStartAt(),
                 event.salesEndAt(),
                 event.occurredAt()
@@ -47,7 +47,7 @@ public class SpringWaitingRoomSessionEventListener implements WaitingRoomSession
         if (!updatedIfo.isSalesOpen(Instant.now())) {
             waitingRoomRepository.closeSession(event.eventSessionId());
             log.info("Closed waiting room for session {} after EventSessionUpdatedEvent {} (scheduled={})",
-                    event.eventSessionId(), event.eventId(), event.scheduled());
+                    event.eventSessionId(), event.eventId(), event.deleted());
         }
     }
 }

@@ -22,7 +22,7 @@ public class SpringOrderEventSessionEventListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onSessionUpdated(EventSessionUpdatedEvent event) {
         log.info("Received EventSessionUpdatedEvent {} for session {}, scheduled={}",
-                event.eventId(), event.eventSessionId(), event.scheduled());
+                event.eventId(), event.eventSessionId(), event.deleted());
 
         snapshotService.handleSessionUpdated( event );
     }

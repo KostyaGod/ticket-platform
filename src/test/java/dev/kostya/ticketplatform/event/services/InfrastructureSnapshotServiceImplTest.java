@@ -3,7 +3,7 @@ package dev.kostya.ticketplatform.event.services;
 import dev.kostya.ticketplatform.common.events.infrastructure.*;
 import dev.kostya.ticketplatform.common.events.session.EventSessionUpdatedEvent;
 import dev.kostya.ticketplatform.event.entity.*;
-import dev.kostya.ticketplatform.event.enums.EventSessionStatus;
+import dev.kostya.ticketplatform.common.enums.EventSessionStatus;
 import dev.kostya.ticketplatform.event.events.EventSessionEventPublisher;
 import dev.kostya.ticketplatform.event.mapper.SyncMapper;
 import dev.kostya.ticketplatform.event.repositories.CitySnapshotRepository;
@@ -115,7 +115,9 @@ class InfrastructureSnapshotServiceImplTest {
         ArgumentCaptor<EventSessionUpdatedEvent> captor = ArgumentCaptor.forClass(EventSessionUpdatedEvent.class);
         verify(sessionEventPublisher).publishSessionUpdated(captor.capture());
         assertEquals("New Hall", captor.getValue().hallName());
-        assertTrue(captor.getValue().scheduled());
+        assertEquals(EventSessionStatus.SCHEDULED, captor.getValue().sessionStatus());
+        assertFalse(captor.getValue().deleted());
+        assertTrue(captor.getValue().isOpenableForSales());;
     }
 
     @Test
@@ -160,7 +162,8 @@ class InfrastructureSnapshotServiceImplTest {
 
         ArgumentCaptor<EventSessionUpdatedEvent> captor = ArgumentCaptor.forClass(EventSessionUpdatedEvent.class);
         verify(sessionEventPublisher).publishSessionUpdated(captor.capture());
-        assertFalse(captor.getValue().scheduled());
+        assertTrue(captor.getValue().deleted());
+        assertFalse(captor.getValue().isOpenableForSales());
     }
 
     @Test
@@ -199,7 +202,9 @@ class InfrastructureSnapshotServiceImplTest {
         ArgumentCaptor<EventSessionUpdatedEvent> captor = ArgumentCaptor.forClass(EventSessionUpdatedEvent.class);
         verify(sessionEventPublisher, times(1)).publishSessionUpdated(captor.capture());
         assertEquals(500L, captor.getValue().eventSessionId());
-        assertTrue(captor.getValue().scheduled());
+        assertEquals(EventSessionStatus.SCHEDULED, captor.getValue().sessionStatus());
+        assertFalse(captor.getValue().deleted());
+        assertTrue(captor.getValue().isOpenableForSales());;
     }
 
     private EventSession buildSession(

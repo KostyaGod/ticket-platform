@@ -7,7 +7,7 @@ import dev.kostya.ticketplatform.common.enums.Permission;
 import dev.kostya.ticketplatform.common.security.UserPrincipal;
 import dev.kostya.ticketplatform.event.dto.request.SessionFilter;
 import dev.kostya.ticketplatform.event.entity.EventSession;
-import dev.kostya.ticketplatform.event.enums.EventSessionStatus;
+import dev.kostya.ticketplatform.common.enums.EventSessionStatus;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import org.springframework.data.jpa.domain.Specification;

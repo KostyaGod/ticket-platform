@@ -1,6 +1,6 @@
 package dev.kostya.ticketplatform.event.integration.dto;
 
-import dev.kostya.ticketplatform.event.enums.EventSessionStatus;
+import dev.kostya.ticketplatform.common.enums.EventSessionStatus;
 
 import java.time.Instant;
 

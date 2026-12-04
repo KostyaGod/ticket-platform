@@ -1,5 +1,6 @@
 package dev.kostya.ticketplatform.common.events.session;
 
+import dev.kostya.ticketplatform.common.enums.EventSessionStatus;
 import dev.kostya.ticketplatform.common.events.DomainEvent;
 
 import java.time.Instant;
@@ -13,12 +14,18 @@ public record EventSessionUpdatedEvent(
         String eventName,
         String venueName,
         String hallName,
-        boolean scheduled,
+        EventSessionStatus sessionStatus,
+        boolean deleted,
         Instant salesStartAt,
         Instant salesEndAt,
         Instant startAt,
         Instant occurredAt
 ) implements DomainEvent {
+    public boolean isOpenableForSales() {
+        return !deleted
+                && sessionStatus == EventSessionStatus.SCHEDULED;
+    }
+
     public static EventSessionUpdatedEvent of(
             Long eventSessionId,
             Long organizationId,
@@ -26,7 +33,8 @@ public record EventSessionUpdatedEvent(
             String eventName,
             String venueName,
             String hallName,
-            boolean scheduled,
+            EventSessionStatus sessionStatus,
+            boolean deleted,
             Instant salesStartAt,
             Instant salesEndAt,
             Instant startAt
@@ -39,7 +47,8 @@ public record EventSessionUpdatedEvent(
                 eventName,
                 venueName,
                 hallName,
-                scheduled,
+                sessionStatus,
+                deleted,
                 salesStartAt,
                 salesEndAt,
                 startAt,

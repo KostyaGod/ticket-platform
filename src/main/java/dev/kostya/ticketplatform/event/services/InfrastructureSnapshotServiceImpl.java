@@ -6,7 +6,7 @@ import dev.kostya.ticketplatform.event.entity.CitySnapshot;
 import dev.kostya.ticketplatform.event.entity.EventSession;
 import dev.kostya.ticketplatform.event.entity.HallSnapshot;
 import dev.kostya.ticketplatform.event.entity.VenueSnapshot;
-import dev.kostya.ticketplatform.event.enums.EventSessionStatus;
+import dev.kostya.ticketplatform.common.enums.EventSessionStatus;
 import dev.kostya.ticketplatform.event.events.EventSessionEventPublisher;
 import dev.kostya.ticketplatform.event.mapper.SyncMapper;
 import dev.kostya.ticketplatform.event.repositories.CitySnapshotRepository;
@@ -140,7 +140,7 @@ public class InfrastructureSnapshotServiceImpl implements InfrastructureSnapshot
 
                 for (EventSession session : activeSessions) {
                     session.markDeleted(opId);
-                    publishSessionEvent(session, false); // закрываем продажи в OrderSessionSnapshot
+                    publishSessionEvent(session);
                 }
             }
         }
@@ -176,11 +176,6 @@ public class InfrastructureSnapshotServiceImpl implements InfrastructureSnapshot
     }
 
     private void publishSessionEvent(EventSession s) {
-        boolean scheduled = !s.isDeleted() && s.getEventStatus() == EventSessionStatus.SCHEDULED;
-        publishSessionEvent( s, scheduled );
-    }
-
-    private void publishSessionEvent(EventSession s, Boolean scheduled) {
         sessionEventPublisher.publishSessionUpdated(
                 EventSessionUpdatedEvent.of(
                         s.getId(),
@@ -189,7 +184,8 @@ public class InfrastructureSnapshotServiceImpl implements InfrastructureSnapshot
                         s.getEvent().getName(),
                         s.getVenue().getName(),
                         s.getHall().getName(),
-                        scheduled,
+                        s.getEventStatus(),
+                        s.isDeleted(),
                         s.getSalesStartAt(),
                         s.getSalesEndAt(),
                         s.getStartAt()

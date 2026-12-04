@@ -15,7 +15,7 @@ import dev.kostya.ticketplatform.event.entity.Event;
 import dev.kostya.ticketplatform.common.enums.DeletedViewFilter;
 import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
 import dev.kostya.ticketplatform.event.entity.EventSession;
-import dev.kostya.ticketplatform.event.enums.EventSessionStatus;
+import dev.kostya.ticketplatform.common.enums.EventSessionStatus;
 import dev.kostya.ticketplatform.event.events.EventSessionEventPublisher;
 import dev.kostya.ticketplatform.event.mapper.EventMapper;
 import dev.kostya.ticketplatform.event.repositories.EventCatalogRepository;
@@ -158,7 +158,7 @@ public class EventServiceImpl implements EventService {
                     .findAllActiveByEventIdWithDetails( id );
             activeSessions.forEach( session -> {
                 session.markDeleted( operatorId );
-                publishSessionEvent( session, false );
+                publishSessionEvent( session );
             });
         }
     }
@@ -195,13 +195,6 @@ public class EventServiceImpl implements EventService {
     }
 
     private void publishSessionEvent(EventSession session) {
-        boolean scheduled = !session.isDeleted()
-                && session.getEventStatus() == EventSessionStatus.SCHEDULED;
-
-        publishSessionEvent( session, scheduled );
-    }
-
-    private void publishSessionEvent(EventSession session, boolean scheduled) {
         sessionEventPublisher.publishSessionUpdated(
                 EventSessionUpdatedEvent.of(
                         session.getId(),
@@ -210,7 +203,8 @@ public class EventServiceImpl implements EventService {
                         session.getEvent().getName(),
                         session.getVenue().getName(),
                         session.getHall().getName(),
-                        scheduled,
+                        session.getEventStatus(),
+                        session.isDeleted(),
                         session.getSalesStartAt(),
                         session.getSalesEndAt(),
                         session.getStartAt()

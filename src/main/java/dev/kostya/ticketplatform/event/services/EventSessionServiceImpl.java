@@ -19,7 +19,7 @@ import dev.kostya.ticketplatform.event.dto.response.SessionShortResponse;
 import dev.kostya.ticketplatform.event.entity.Event;
 import dev.kostya.ticketplatform.event.entity.EventSession;
 import dev.kostya.ticketplatform.event.entity.HallSnapshot;
-import dev.kostya.ticketplatform.event.enums.EventSessionStatus;
+import dev.kostya.ticketplatform.common.enums.EventSessionStatus;
 import dev.kostya.ticketplatform.event.events.EventSessionEventPublisher;
 import dev.kostya.ticketplatform.event.mapper.SessionMapper;
 import dev.kostya.ticketplatform.event.repositories.*;
@@ -228,7 +228,7 @@ public class EventSessionServiceImpl implements EventSessionService {
         }
 
         session.markDeleted();
-        publishSessionUpdated( session, false );
+        publishSessionUpdated( session );
     }
 
     @Transactional
@@ -313,25 +313,19 @@ public class EventSessionServiceImpl implements EventSessionService {
     }
 
     private void publishSessionUpdated(EventSession session) {
-        boolean scheduled = !session.isDeleted()
-                && session.getEventStatus() == EventSessionStatus.SCHEDULED;
-
-        publishSessionUpdated( session, scheduled );
-    }
-
-    private void publishSessionUpdated(EventSession session, boolean scheduled) {
         sessionEventPublisher.publishSessionUpdated(
                 EventSessionUpdatedEvent.of(
-                    session.getId(),
-                    session.getOrganizationId(),
-                    session.getVenue().getId(),
-                    session.getEvent().getName(),
-                    session.getVenue().getName(),
-                    session.getHall().getName(),
-                    scheduled,
-                    session.getSalesStartAt(),
-                    session.getSalesEndAt(),
-                    session.getStartAt()
+                        session.getId(),
+                        session.getOrganizationId(),
+                        session.getVenue().getId(),
+                        session.getEvent().getName(),
+                        session.getVenue().getName(),
+                        session.getHall().getName(),
+                        session.getEventStatus(),
+                        session.isDeleted(),
+                        session.getSalesStartAt(),
+                        session.getSalesEndAt(),
+                        session.getStartAt()
                 )
         );
     }

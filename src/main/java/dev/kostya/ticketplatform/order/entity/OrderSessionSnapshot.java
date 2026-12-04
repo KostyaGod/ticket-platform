@@ -73,7 +73,7 @@ public class OrderSessionSnapshot extends AbstractSyncEntity implements Persista
         this.eventName = event.eventName();
         this.venueName = event.venueName();
         this.hallName = event.hallName();
-        this.scheduled = event.scheduled();
+        this.scheduled = event.isOpenableForSales();
         this.salesStartAt = event.salesStartAt();
         this.salesEndAt = event.salesEndAt();
         this.startAt = event.startAt();

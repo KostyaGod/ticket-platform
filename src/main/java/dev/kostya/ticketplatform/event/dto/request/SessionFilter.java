@@ -4,7 +4,7 @@ import dev.kostya.ticketplatform.common.dto.base.EntityMetadataFilter;
 import dev.kostya.ticketplatform.common.dto.base.Range;
 import java.time.Instant;
 
-import dev.kostya.ticketplatform.event.enums.EventSessionStatus;
+import dev.kostya.ticketplatform.common.enums.EventSessionStatus;
 
 public record SessionFilter(
         Long eventId,
