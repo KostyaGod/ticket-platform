@@ -1,8 +1,11 @@
 package dev.kostya.ticketplatform.order.services;
 
+import dev.kostya.ticketplatform.common.enums.Permission;
 import dev.kostya.ticketplatform.common.exception.BadRequestException;
 import dev.kostya.ticketplatform.common.exception.ConflictException;
 import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
+import dev.kostya.ticketplatform.common.security.AccessGuard;
+import dev.kostya.ticketplatform.common.security.UserPrincipal;
 import dev.kostya.ticketplatform.order.dto.request.TicketGenerateRequest;
 import dev.kostya.ticketplatform.order.dto.request.TicketPriceUpdateRequest;
 import dev.kostya.ticketplatform.order.dto.request.TicketStatusUpdateRequest;
@@ -37,6 +40,7 @@ public class TicketServiceImpl implements TicketService {
     private final HallSeatProvider hallSeatProvider;
     private final SessionDataProvider sessionDataProvider;
     private final TicketMapper ticketMapper;
+    private final AccessGuard accessGuard;
 
     @Transactional
     @Override
@@ -133,38 +137,54 @@ public class TicketServiceImpl implements TicketService {
     @Transactional(readOnly = true)
     @Override
     public SessionSeatMapResponse getSeatMap(Long sessionId, Long currentUserId) {
-        List<Ticket> tickets = ticketRepository
-                .findAllByEventSessionIdOrderByRowNumberAscSeatNumberAsc( sessionId );
+        return buildSeatMap(sessionId, currentUserId);
+    }
 
+    @Override
+    public SessionSeatMapResponse getAdminSeatMap(Long sessionId) {
+        OrderSessionSnapshot snapshot = sessionSnapshotRepository.findById(sessionId)
+                .orElseThrow(() -> new EntityNotFoundException("Tickets for session", sessionId));
+
+        accessGuard.requireVenuePermission(
+                snapshot.getOrganizationId(),
+                snapshot.getVenueId(),
+                Permission.TICKET_READ
+        );
+
+        return buildSeatMap(sessionId, null);
+    }
+
+    private SessionSeatMapResponse buildSeatMap(Long sessionId, Long currentUserId) {
+        List<Ticket> tickets = ticketRepository
+                .findAllByEventSessionIdOrderByRowNumberAscSeatNumberAsc(sessionId);
         if (tickets.isEmpty()) {
-            return new SessionSeatMapResponse( sessionId, List.of(), 0 );
+            return new SessionSeatMapResponse(sessionId, List.of(), 0);
         }
 
         List<Long> availableIds = tickets.stream()
-                .filter( t -> t.getTicketStatus() == TicketStatus.AVAILABLE )
-                .map( Ticket::getId )
+                .filter(t -> t.getTicketStatus() == TicketStatus.AVAILABLE)
+                .map(Ticket::getId)
                 .toList();
 
-        Map<Long, Long> holdOwners = seatHoldRepository.findHoldOwners( sessionId, availableIds );
+        Map<Long, Long> holdOwners = seatHoldRepository.findHoldOwners(sessionId, availableIds);
 
         List<SeatMapItemResponse> seats = tickets.stream()
-                .map( ticket -> ticketMapper.toResponse(
+                .map(ticket -> ticketMapper.toResponse(
                         ticket,
                         resolveMapStatus(
                                 ticket,
-                                holdOwners.get( ticket.getId() ),
+                                holdOwners.get(ticket.getId()),
                                 currentUserId
                         )
                 ))
                 .toList();
 
         long remainingTtl = 0;
-        if (currentUserId != null && holdOwners.containsValue( currentUserId) ) {
-            remainingTtl = seatHoldRepository.findUserHolds( sessionId, currentUserId )
+        if (currentUserId != null && holdOwners.containsValue(currentUserId)) {
+            remainingTtl = seatHoldRepository.findUserHolds(sessionId, currentUserId)
                     .remainingTtlSeconds();
         }
-
-        return new SessionSeatMapResponse( sessionId, seats, remainingTtl );
+        return new SessionSeatMapResponse(sessionId, seats, remainingTtl);
     }
 
     private SeatMapItemStatus resolveMapStatus(Ticket ticket, Long ownerId, Long currentUserId) {

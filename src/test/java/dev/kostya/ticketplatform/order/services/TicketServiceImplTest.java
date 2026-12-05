@@ -1,8 +1,11 @@
 package dev.kostya.ticketplatform.order.services;
 
+import dev.kostya.ticketplatform.common.enums.Permission;
 import dev.kostya.ticketplatform.common.exception.BadRequestException;
 import dev.kostya.ticketplatform.common.exception.ConflictException;
 import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
+import dev.kostya.ticketplatform.common.exception.ForbiddenException;
+import dev.kostya.ticketplatform.common.security.AccessGuard;
 import dev.kostya.ticketplatform.order.dto.request.TicketGenerateRequest;
 import dev.kostya.ticketplatform.order.dto.request.TicketPriceUpdateRequest;
 import dev.kostya.ticketplatform.order.dto.request.TicketStatusUpdateRequest;
@@ -55,6 +58,8 @@ class TicketServiceImplTest {
     private SessionDataProvider sessionDataProvider;
     @Mock
     private TicketMapper ticketMapper;
+    @Mock
+    private AccessGuard accessGuard;
 
     @InjectMocks
     private TicketServiceImpl ticketService;
@@ -213,5 +218,57 @@ class TicketServiceImplTest {
         t.setSeatId(id * 10);
         t.setTicketStatus(status);
         return t;
+    }
+
+    @Test
+    void getAdminSeatMap_authorizedForVenue_returnsSeatMapWithoutPersonalHolds() {
+        OrderSessionSnapshot snapshot = new OrderSessionSnapshot();
+        snapshot.setId(10L);
+        snapshot.setOrganizationId(100L);
+        snapshot.setVenueId(200L);
+
+        Ticket tAvailable = ticket(1L, TicketStatus.AVAILABLE);
+        Ticket tHeld = ticket(2L, TicketStatus.AVAILABLE);
+
+        when(sessionSnapshotRepository.findById(10L)).thenReturn(Optional.of(snapshot));
+        when(ticketRepository.findAllByEventSessionIdOrderByRowNumberAscSeatNumberAsc(10L))
+                .thenReturn(List.of(tAvailable, tHeld));
+        when(seatHoldRepository.findHoldOwners(10L, List.of(1L, 2L)))
+                .thenReturn(Map.of(2L, 50L));
+        when(ticketMapper.toResponse(any(Ticket.class), any(SeatMapItemStatus.class))).thenAnswer(inv -> {
+            Ticket t = inv.getArgument(0);
+            SeatMapItemStatus st = inv.getArgument(1);
+            return new SeatMapItemResponse(t.getId(), t.getSeatId(), 1, 1, "STANDARD", BigDecimal.TEN, st);
+        });
+
+        SessionSeatMapResponse map = ticketService.getAdminSeatMap(10L);
+
+        verify(accessGuard).requireVenuePermission(100L, 200L, Permission.TICKET_READ);
+        assertEquals(0L, map.myHoldRemainingTtlSeconds());
+        assertEquals(SeatMapItemStatus.AVAILABLE, map.seats().get(0).status());
+        assertEquals(SeatMapItemStatus.HELD, map.seats().get(1).status());
+        verify(seatHoldRepository, never()).findUserHolds(anyLong(), anyLong());
+    }
+
+    @Test
+    void getAdminSeatMap_missingSnapshot_throwsEntityNotFoundException() {
+        when(sessionSnapshotRepository.findById(10L)).thenReturn(Optional.empty());
+
+        assertThrows(EntityNotFoundException.class, () -> ticketService.getAdminSeatMap(10L));
+        verifyNoInteractions(accessGuard, ticketRepository, seatHoldRepository);
+    }
+
+    @Test
+    void getAdminSeatMap_forbiddenForVenue_throwsForbiddenException() {
+        OrderSessionSnapshot snapshot = new OrderSessionSnapshot();
+        snapshot.setId(10L);
+        snapshot.setOrganizationId(100L);
+        snapshot.setVenueId(200L);
+        when(sessionSnapshotRepository.findById(10L)).thenReturn(Optional.of(snapshot));
+        doThrow(new ForbiddenException("Missing permission"))
+                .when(accessGuard).requireVenuePermission(100L, 200L, Permission.TICKET_READ);
+
+        assertThrows(ForbiddenException.class, () -> ticketService.getAdminSeatMap(10L));
+        verifyNoInteractions(ticketRepository, seatHoldRepository);
     }
 }

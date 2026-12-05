@@ -93,4 +93,24 @@ public class TicketController {
         Long currentUserId = principal != null ? principal.getId() : null;
         return ticketService.getSeatMap(eventSessionId, currentUserId);
     }
+
+    @Operation(
+            summary = "Схема мест сеанса для бэк-офиса",
+            description = "Возвращает актуальную схему зала без требования X-Queue-Token для сотрудников с правом TICKET_READ на площадку сеанса"
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Схема мест получена"),
+            @ApiResponse(responseCode = "403", description = "Нет права TICKET_READ для площадки этого сеанса",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Билеты для сеанса ещё не сгенерированы",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    @PreAuthorize("hasAuthority('TICKET_READ')")
+    @GetMapping("/admin/sessions/{eventSessionId}/seat-map")
+    @ResponseStatus(HttpStatus.OK)
+    public SessionSeatMapResponse getAdminSeatMap(
+            @PathVariable Long eventSessionId
+    ) {
+        return ticketService.getAdminSeatMap(eventSessionId);
+    }
 }
