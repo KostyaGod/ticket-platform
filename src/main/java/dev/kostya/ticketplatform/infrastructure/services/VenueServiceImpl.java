@@ -1,11 +1,13 @@
 package dev.kostya.ticketplatform.infrastructure.services;
 
 import dev.kostya.ticketplatform.common.dto.base.EntityReference;
+import dev.kostya.ticketplatform.common.enums.Permission;
 import dev.kostya.ticketplatform.common.events.infrastructure.InfrastructureEntityDeletedEvent;
 import dev.kostya.ticketplatform.common.events.infrastructure.InfrastructureEntityRestoredEvent;
 import dev.kostya.ticketplatform.common.events.infrastructure.InfrastructureEntityType;
 import dev.kostya.ticketplatform.common.events.infrastructure.VenueSyncedEvent;
 import dev.kostya.ticketplatform.common.exception.ConflictException;
+import dev.kostya.ticketplatform.common.security.AccessGuard;
 import dev.kostya.ticketplatform.infrastructure.dto.request.VenueCreateRequest;
 import dev.kostya.ticketplatform.infrastructure.dto.request.VenueFilter;
 import dev.kostya.ticketplatform.infrastructure.dto.request.VenueUpdateRequest;
@@ -42,6 +44,7 @@ public class VenueServiceImpl implements VenueService {
     private final VenueRepository venueRepository;
     private final HallRepository hallRepository;
     private final SeatRepository seatRepository;
+    private final AccessGuard accessGuard;
 
     private final InfrastructureEventPublisher eventPublisher;
     private final VenueMapper venueMapper;
@@ -64,6 +67,12 @@ public class VenueServiceImpl implements VenueService {
         Venue venue = venueRepository.findById( venueId )
                 .orElseThrow( () -> new EntityNotFoundException( "Venue", venueId ) );
 
+        accessGuard.requireVenuePermission(
+                venue.getOrganizationId(),
+                venue.getId(),
+                Permission.INFRASTRUCTURE_READ
+        );
+
         return venueMapper.toWithChildrenResponse( venue );
     }
 
@@ -73,7 +82,10 @@ public class VenueServiceImpl implements VenueService {
             VenueFilter filter,
             Pageable pageable
     ) {
-        Specification<Venue> spec = VenueSpecification.filterByVenueFilter( filter );
+        Specification<Venue> spec = Specification.allOf(
+                VenueSpecification.filterByVenueFilter( filter ),
+                VenueSpecification.accessibleBy(accessGuard.currentPrincipal(), Permission.INFRASTRUCTURE_READ)
+        );
         Page<Venue> page = venueRepository.findAll( spec, pageable );
 
         return new PageModel<>(
@@ -85,6 +97,8 @@ public class VenueServiceImpl implements VenueService {
     @Transactional
     @Override
     public VenueDetailsResponse create(VenueCreateRequest request) {
+        accessGuard.requireOrganizationPermission(request.organizationId(), Permission.INFRASTRUCTURE_WRITE);
+
         City city = cityRepository.findByIdAndDeletedAtIsNull( request.cityId() )
                 .orElseThrow( () -> new EntityNotFoundException( "City", request.cityId() ) );
 
@@ -107,6 +121,12 @@ public class VenueServiceImpl implements VenueService {
     public VenueDetailsResponse update(Long id, VenueUpdateRequest request) {
         Venue venue = venueRepository.findById( id )
                 .orElseThrow( () -> new EntityNotFoundException( "Venue", id ) );
+
+        accessGuard.requireVenuePermission(
+                venue.getOrganizationId(),
+                venue.getId(),
+                Permission.INFRASTRUCTURE_WRITE
+        );
 
         String oldName = venue.getName();
         Long oldCityId = venue.getCityId();
@@ -147,6 +167,8 @@ public class VenueServiceImpl implements VenueService {
         Venue venue = venueRepository.findById( id )
                 .orElseThrow( () -> new EntityNotFoundException( "Venue", id ) );
 
+        accessGuard.requireOrganizationPermission(venue.getOrganizationId(), Permission.INFRASTRUCTURE_WRITE);
+
         if (venue.isDeleted()) {
             return;
         }
@@ -186,6 +208,8 @@ public class VenueServiceImpl implements VenueService {
     public VenueDetailsResponse restore(Long id, boolean cascade) {
         Venue venue = venueRepository.findById(id)
                 .orElseThrow( () -> new EntityNotFoundException( "Venue", id ) );
+
+        accessGuard.requireOrganizationPermission(venue.getOrganizationId(), Permission.INFRASTRUCTURE_WRITE);
 
         if ( !venue.isDeleted() ) {
             throw new EntityNotDeletedException("Venue", id);

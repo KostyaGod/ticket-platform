@@ -2,6 +2,8 @@ package dev.kostya.ticketplatform.infrastructure.services;
 
 import dev.kostya.ticketplatform.common.dto.base.EntityMetadata;
 import dev.kostya.ticketplatform.common.dto.base.EntityReference;
+import dev.kostya.ticketplatform.common.enums.Permission;
+import dev.kostya.ticketplatform.common.enums.Role;
 import dev.kostya.ticketplatform.common.events.infrastructure.InfrastructureEntityDeletedEvent;
 import dev.kostya.ticketplatform.common.events.infrastructure.InfrastructureEntityRestoredEvent;
 import dev.kostya.ticketplatform.common.events.infrastructure.InfrastructureEntityType;
@@ -9,6 +11,9 @@ import dev.kostya.ticketplatform.common.events.infrastructure.VenueSyncedEvent;
 import dev.kostya.ticketplatform.common.exception.ConflictException;
 import dev.kostya.ticketplatform.common.exception.EntityNotDeletedException;
 import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
+import dev.kostya.ticketplatform.common.exception.ForbiddenException;
+import dev.kostya.ticketplatform.common.security.AccessGuard;
+import dev.kostya.ticketplatform.common.security.UserPrincipal;
 import dev.kostya.ticketplatform.infrastructure.dto.request.VenueCreateRequest;
 import dev.kostya.ticketplatform.infrastructure.dto.request.VenueUpdateRequest;
 import dev.kostya.ticketplatform.infrastructure.dto.response.VenueDetailsResponse;
@@ -27,6 +32,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.time.Instant;
 import java.util.List;
@@ -53,6 +62,8 @@ class VenueServiceImplTest {
     private InfrastructureEventPublisher eventPublisher;
     @Mock
     private VenueMapper venueMapper;
+    @Mock
+    private AccessGuard accessGuard;
 
     @InjectMocks
     private VenueServiceImpl venueService;
@@ -212,5 +223,48 @@ class VenueServiceImplTest {
         verify(eventPublisher, times(2)).publishEntityRestored(captor.capture());
         assertEquals(InfrastructureEntityType.VENUE, captor.getAllValues().get(0).entityType());
         assertEquals(InfrastructureEntityType.HALL, captor.getAllValues().get(1).entityType());
+    }
+
+    @Test
+    void create_checksOrganizationPermissionAndThrowsWhenForbidden() {
+        VenueCreateRequest request = new VenueCreateRequest("Luzhniki", 1L, 50L);
+        doThrow(new ForbiddenException("Missing permission"))
+                .when(accessGuard).requireOrganizationPermission(50L, Permission.INFRASTRUCTURE_WRITE);
+
+        assertThrows(ForbiddenException.class, () -> venueService.create(request));
+        verifyNoInteractions(cityRepository, venueRepository, eventPublisher);
+    }
+
+    @Test
+    void update_checksVenuePermission() {
+        VenueUpdateRequest request = new VenueUpdateRequest("Renamed", null, null);
+        when(venueRepository.findById(10L)).thenReturn(Optional.of(venue));
+        when(venueMapper.toDetailsResponse(venue)).thenReturn(response);
+
+        venueService.update(10L, request);
+
+        verify(accessGuard).requireVenuePermission(50L, 10L, Permission.INFRASTRUCTURE_WRITE);
+    }
+
+    @Test
+    void delete_checksOrganizationPermission() {
+        when(venueRepository.findById(10L)).thenReturn(Optional.of(venue));
+        doThrow(new ForbiddenException("Missing permission"))
+                .when(accessGuard).requireOrganizationPermission(50L, Permission.INFRASTRUCTURE_WRITE);
+
+        assertThrows(ForbiddenException.class, () -> venueService.delete(10L, false));
+        assertFalse(venue.isDeleted());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void getVenues_appliesAccessSpecification() {
+        when(accessGuard.currentPrincipal()).thenReturn(new UserPrincipal(1L, Role.ROLE_ADMIN));
+        Pageable pageable = PageRequest.of(0, 20);
+        when(venueRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(Page.empty(pageable));
+
+        venueService.getVenues(null, pageable);
+
+        verify(venueRepository).findAll(any(Specification.class), eq(pageable));
     }
 }

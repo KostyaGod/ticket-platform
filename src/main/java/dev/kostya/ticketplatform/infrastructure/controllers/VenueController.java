@@ -67,7 +67,7 @@ public class VenueController {
             @ApiResponse(responseCode = "403", description = "Недостаточно прав",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('INFRASTRUCTURE_READ')")
     @GetMapping()
     @ResponseStatus(HttpStatus.OK)
     public PageModel<VenueDetailsResponse> getVenues(
@@ -93,7 +93,7 @@ public class VenueController {
             @ApiResponse(responseCode = "404", description = "Площадка не найдена",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('INFRASTRUCTURE_READ')")
     @GetMapping("/{id}")
     @ResponseStatus(HttpStatus.OK)
     public VenueWithChildrenResponse getVenue(
@@ -115,7 +115,7 @@ public class VenueController {
             @ApiResponse(responseCode = "403", description = "Недостаточно прав",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('INFRASTRUCTURE_WRITE')")
     @PostMapping()
     @ResponseStatus(HttpStatus.CREATED)
     public VenueDetailsResponse createVenue(
@@ -138,7 +138,7 @@ public class VenueController {
             @ApiResponse(responseCode = "404", description = "Площадка не найдена",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('INFRASTRUCTURE_WRITE')")
     @PatchMapping("/{id}")
     @ResponseStatus(HttpStatus.OK)
     public VenueDetailsResponse updateVenue(
@@ -160,7 +160,7 @@ public class VenueController {
             @ApiResponse(responseCode = "404", description = "Площадка не найдена",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('INFRASTRUCTURE_WRITE')")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteVenue(
@@ -182,7 +182,7 @@ public class VenueController {
             @ApiResponse(responseCode = "404", description = "Площадка не найдена",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('INFRASTRUCTURE_WRITE')")
     @PostMapping("/{id}/restore")
     @ResponseStatus(HttpStatus.OK)
     public VenueDetailsResponse restoreVenue(
