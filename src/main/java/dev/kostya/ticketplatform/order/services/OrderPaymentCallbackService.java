@@ -1,11 +1,13 @@
 package dev.kostya.ticketplatform.order.services;
 
+import dev.kostya.ticketplatform.common.events.order.OrderPaidEvent;
 import dev.kostya.ticketplatform.common.events.payment.RefundRequestedEvent;
 import dev.kostya.ticketplatform.order.entity.Order;
 import dev.kostya.ticketplatform.order.entity.OrderItem;
 import dev.kostya.ticketplatform.order.enums.OrderItemStatus;
 import dev.kostya.ticketplatform.order.enums.OrderStatus;
 import dev.kostya.ticketplatform.order.enums.TicketStatus;
+import dev.kostya.ticketplatform.order.events.OrderLifecycleEventPublisher;
 import dev.kostya.ticketplatform.order.events.OrderPaymentEventPublisher;
 import dev.kostya.ticketplatform.order.repositories.OrderRepository;
 import lombok.RequiredArgsConstructor;
@@ -26,7 +28,8 @@ public class OrderPaymentCallbackService {
     private static final int MAX_FAILURE_REASON_LENGTH = 255;
 
     private final OrderRepository orderRepository;
-    private final OrderPaymentEventPublisher eventPublisher;
+    private final OrderPaymentEventPublisher paymentEventPublisher;
+    private final OrderLifecycleEventPublisher lifecycleEventPublisher;
 
     public record HoldReleaseDate(
             Long sessionId,
@@ -49,8 +52,11 @@ public class OrderPaymentCallbackService {
             return Optional.empty();
         }
 
-        if (order.getOrderStatus() == OrderStatus.PAID
-                || order.getOrderStatus() == OrderStatus.PARTIALLY_REFUNDED
+        if (order.getOrderStatus() == OrderStatus.PAID) {
+
+        }
+
+        if (order.getOrderStatus() == OrderStatus.PARTIALLY_REFUNDED
                 || order.getOrderStatus() == OrderStatus.REFUNDED) {
             log.info("Ignoring duplicate payment succeeded for order {} already in status {}",
                     orderId, order.getOrderStatus());
@@ -64,7 +70,7 @@ public class OrderPaymentCallbackService {
             if (!allAvailable) {
                 log.error("Late payment succeeded for {} order {} but one or more tickets are no longer available; initiating automatic refund of {}",
                         order.getOrderStatus(), orderId, order.getTotalAmount());
-                eventPublisher.publishRefundRequested(
+                paymentEventPublisher.publishRefundRequested(
                         RefundRequestedEvent.of( order.getId(), List.of(), order.getTotalAmount() )
                 );
                 return Optional.empty();
@@ -96,6 +102,15 @@ public class OrderPaymentCallbackService {
         List<Long> ticketIds = order.getItems().stream()
                 .map( i -> i.getTicket().getId() )
                 .toList();
+
+        lifecycleEventPublisher.publishOrderPaid(
+                OrderPaidEvent.of(
+                        order.getId(),
+                        sessionId,
+                        order.getUserId(),
+                        order.getCashierId()
+                )
+        );
 
         return Optional.of( new HoldReleaseDate( sessionId, holdOwnerId, ticketIds ) );
     }

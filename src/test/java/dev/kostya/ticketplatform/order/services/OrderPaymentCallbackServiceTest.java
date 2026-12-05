@@ -1,5 +1,6 @@
 package dev.kostya.ticketplatform.order.services;
 
+import dev.kostya.ticketplatform.common.events.order.OrderPaidEvent;
 import dev.kostya.ticketplatform.common.events.payment.RefundRequestedEvent;
 import dev.kostya.ticketplatform.order.entity.Order;
 import dev.kostya.ticketplatform.order.entity.OrderItem;
@@ -7,6 +8,7 @@ import dev.kostya.ticketplatform.order.entity.Ticket;
 import dev.kostya.ticketplatform.order.enums.OrderItemStatus;
 import dev.kostya.ticketplatform.order.enums.OrderStatus;
 import dev.kostya.ticketplatform.order.enums.TicketStatus;
+import dev.kostya.ticketplatform.order.events.OrderLifecycleEventPublisher;
 import dev.kostya.ticketplatform.order.events.OrderPaymentEventPublisher;
 import dev.kostya.ticketplatform.order.repositories.OrderRepository;
 import org.junit.jupiter.api.Test;
@@ -34,6 +36,9 @@ class OrderPaymentCallbackServiceTest {
     @InjectMocks
     private OrderPaymentCallbackService callbackService;
 
+    @Mock
+    private OrderLifecycleEventPublisher lifecycleEventPublisher;
+
     @Test
     void handlePaymentSucceeded_pendingOrder_marksPaidAndSoldAndReturnsHoldReleaseData() {
         Order order = createOrderWithTwoItems(OrderStatus.PENDING_PAYMENT, TicketStatus.RESERVED, OrderItemStatus.PENDING);
@@ -42,6 +47,12 @@ class OrderPaymentCallbackServiceTest {
 
         Optional<OrderPaymentCallbackService.HoldReleaseDate> result = callbackService.handlePaymentSucceeded(100L);
 
+        ArgumentCaptor<OrderPaidEvent> paidCaptor = ArgumentCaptor.forClass(OrderPaidEvent.class);
+        verify(lifecycleEventPublisher).publishOrderPaid(paidCaptor.capture());
+        assertEquals(100L, paidCaptor.getValue().orderId());
+        assertEquals(10L, paidCaptor.getValue().sessionId());
+        assertEquals(5L, paidCaptor.getValue().userId());
+        assertEquals(77L, paidCaptor.getValue().cashierId());
         assertTrue(result.isPresent());
         assertEquals(10L, result.get().sessionId());
         assertEquals(77L, result.get().holdOwnerId());
@@ -61,6 +72,7 @@ class OrderPaymentCallbackServiceTest {
 
         assertTrue(result.isEmpty());
         verifyNoInteractions(eventPublisher);
+        verifyNoInteractions(lifecycleEventPublisher);
     }
 
     @Test
@@ -95,6 +107,7 @@ class OrderPaymentCallbackServiceTest {
         assertEquals(100L, captor.getValue().orderId());
         assertTrue(captor.getValue().orderItemIds().isEmpty());
         assertEquals(new BigDecimal("2500.00"), captor.getValue().refundAmount());
+        verifyNoInteractions(lifecycleEventPublisher);
     }
 
     @Test
