@@ -1,6 +1,7 @@
 package dev.kostya.ticketplatform.auth.controllers;
 
 import dev.kostya.ticketplatform.auth.dto.request.*;
+import dev.kostya.ticketplatform.auth.dto.response.UserAccessResponse;
 import dev.kostya.ticketplatform.auth.dto.response.UserPageResponse;
 import dev.kostya.ticketplatform.auth.dto.response.UserResponse;
 import dev.kostya.ticketplatform.auth.enums.UserStatus;
@@ -50,6 +51,24 @@ public class UsersController {
             @AuthenticationPrincipal UserPrincipal principal
     ) {
         return userService.getProfile(principal.getId());
+    }
+
+    @Operation(
+            summary = "Получение прав и областей доступа текущего пользователя",
+            description = "Возвращает системную роль, признак глобального доступа, эффективные права и список скоупов по организациям и площадкам"
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Контекст доступа получен",
+                    content = @Content(schema = @Schema(implementation = UserAccessResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Пользователь не авторизован",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    @GetMapping("/me/access")
+    @ResponseStatus(HttpStatus.OK)
+    public UserAccessResponse getMyAccess(
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        return UserAccessResponse.from(principal);
     }
 
     @Operation(
