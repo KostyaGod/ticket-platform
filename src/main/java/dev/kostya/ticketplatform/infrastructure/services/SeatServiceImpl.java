@@ -1,10 +1,12 @@
 package dev.kostya.ticketplatform.infrastructure.services;
 
 import dev.kostya.ticketplatform.common.dto.base.EntityReference;
+import dev.kostya.ticketplatform.common.enums.Permission;
 import dev.kostya.ticketplatform.common.events.infrastructure.InfrastructureEntityDeletedEvent;
 import dev.kostya.ticketplatform.common.events.infrastructure.InfrastructureEntityRestoredEvent;
 import dev.kostya.ticketplatform.common.events.infrastructure.InfrastructureEntityType;
 import dev.kostya.ticketplatform.common.exception.ConflictException;
+import dev.kostya.ticketplatform.common.security.AccessGuard;
 import dev.kostya.ticketplatform.infrastructure.dto.request.SeatCreateRequest;
 import dev.kostya.ticketplatform.infrastructure.dto.request.SeatFilter;
 import dev.kostya.ticketplatform.infrastructure.dto.request.SeatUpdateRequest;
@@ -14,6 +16,7 @@ import dev.kostya.ticketplatform.infrastructure.entity.Hall;
 import dev.kostya.ticketplatform.infrastructure.entity.Seat;
 import dev.kostya.ticketplatform.common.exception.EntityNotDeletedException;
 import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
+import dev.kostya.ticketplatform.infrastructure.entity.Venue;
 import dev.kostya.ticketplatform.infrastructure.integration.events.InfrastructureEventPublisher;
 import dev.kostya.ticketplatform.infrastructure.mapper.SeatMapper;
 import dev.kostya.ticketplatform.infrastructure.repositories.HallRepository;
@@ -36,6 +39,7 @@ public class SeatServiceImpl implements SeatService {
 
     private final InfrastructureEventPublisher eventPublisher;
     private final SeatMapper seatMapper;
+    private final AccessGuard accessGuard;
 
     @Transactional(readOnly = true)
     @Override
@@ -62,6 +66,8 @@ public class SeatServiceImpl implements SeatService {
         Seat seat = seatRepository.findById( seatId )
                 .orElseThrow( () -> new EntityNotFoundException( "Seat", seatId ) );
 
+        requireSeatVenuePermission(seat, Permission.INFRASTRUCTURE_READ);
+
         return seatMapper.toDetailsResponse( seat );
     }
 
@@ -71,8 +77,10 @@ public class SeatServiceImpl implements SeatService {
             SeatFilter filter,
             Pageable pageable
     ) {
-        Specification<Seat> spec = SeatSpecification.filterBySeatFilter( filter );
-
+        Specification<Seat> spec = Specification.allOf(
+                SeatSpecification.filterBySeatFilter(filter),
+                SeatSpecification.accessibleBy(accessGuard.currentPrincipal(), Permission.INFRASTRUCTURE_READ)
+        );
         Page<Seat> page = seatRepository.findAll( spec, pageable );
 
         return new PageModel<>(
@@ -85,6 +93,13 @@ public class SeatServiceImpl implements SeatService {
     public SeatDetailsResponse create(SeatCreateRequest request) {
         Hall hall = hallRepository.findByIdAndDeletedAtIsNull( request.hallId() )
                 .orElseThrow( () -> new EntityNotFoundException( "Hall", request.hallId() ) );
+
+        Venue venue = hall.getVenue();
+        accessGuard.requireVenuePermission(
+                venue.getOrganizationId(),
+                venue.getId(),
+                Permission.INFRASTRUCTURE_WRITE
+        );
 
         Seat entity = seatMapper.toEntity( request );
         entity.setHall( hall );
@@ -99,6 +114,8 @@ public class SeatServiceImpl implements SeatService {
         Seat seat = seatRepository.findById( id )
                 .orElseThrow( () -> new EntityNotFoundException( "Seat", id ) );
 
+        requireSeatVenuePermission(seat, Permission.INFRASTRUCTURE_WRITE);
+
         if (request.hallId() != null && !request.hallId().equals( seat.getHallId() )) {
             Hall hall;
             if (!seat.isDeleted()) {
@@ -108,6 +125,13 @@ public class SeatServiceImpl implements SeatService {
                 hall = hallRepository.findById( request.hallId() )
                         .orElseThrow( () -> new EntityNotFoundException( "Hall", request.hallId() ) );
             }
+
+            accessGuard.requireVenuePermission(
+                    hall.getVenue().getOrganizationId(),
+                    hall.getVenue().getId(),
+                    Permission.INFRASTRUCTURE_WRITE
+            );
+
             seat.setHall( hall );
         }
 
@@ -121,6 +145,8 @@ public class SeatServiceImpl implements SeatService {
     public void delete(Long id, boolean cascade) {
         Seat seat = seatRepository.findById( id )
                 .orElseThrow( () -> new EntityNotFoundException( "Seat", id ) );
+
+        requireSeatVenuePermission(seat, Permission.INFRASTRUCTURE_WRITE);
 
         if (seat.isDeleted()) {
             return;
@@ -141,6 +167,8 @@ public class SeatServiceImpl implements SeatService {
         Seat seat = seatRepository.findById( id )
                 .orElseThrow( () -> new EntityNotFoundException( "Seat", id ) );
 
+        requireSeatVenuePermission(seat, Permission.INFRASTRUCTURE_WRITE);
+
         if ( !seat.isDeleted() ) {
             throw new EntityNotDeletedException("Seat", id);
         } else if ( seat.getHall().isDeleted() ) {
@@ -157,5 +185,10 @@ public class SeatServiceImpl implements SeatService {
         );
 
         return seatMapper.toDetailsResponse( seat );
+    }
+
+    private void requireSeatVenuePermission(Seat seat, Permission permission) {
+        Venue venue = seat.getHall().getVenue();
+        accessGuard.requireVenuePermission(venue.getOrganizationId(), venue.getId(), permission);
     }
 }

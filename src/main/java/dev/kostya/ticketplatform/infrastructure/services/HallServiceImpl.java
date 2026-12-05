@@ -1,8 +1,10 @@
 package dev.kostya.ticketplatform.infrastructure.services;
 
 import dev.kostya.ticketplatform.common.dto.base.EntityReference;
+import dev.kostya.ticketplatform.common.enums.Permission;
 import dev.kostya.ticketplatform.common.events.infrastructure.*;
 import dev.kostya.ticketplatform.common.exception.ConflictException;
+import dev.kostya.ticketplatform.common.security.AccessGuard;
 import dev.kostya.ticketplatform.infrastructure.dto.request.HallCreateRequest;
 import dev.kostya.ticketplatform.infrastructure.dto.request.HallFilter;
 import dev.kostya.ticketplatform.infrastructure.dto.request.HallUpdateRequest;
@@ -36,6 +38,7 @@ public class HallServiceImpl implements HallService {
     private final VenueRepository venueRepository;
     private final HallRepository hallRepository;
     private final SeatRepository seatRepository;
+    private final AccessGuard accessGuard;
 
     private final InfrastructureEventPublisher eventPublisher;
     private final HallMapper hallMapper;
@@ -58,6 +61,12 @@ public class HallServiceImpl implements HallService {
         Hall hall = hallRepository.findById( hallId )
                 .orElseThrow( () -> new EntityNotFoundException( "Hall", hallId ) );
 
+        accessGuard.requireVenuePermission(
+                hall.getVenue().getOrganizationId(),
+                hall.getVenue().getId(),
+                Permission.INFRASTRUCTURE_READ
+        );
+
         return hallMapper.toWithChildrenResponse( hall );
     }
 
@@ -67,7 +76,10 @@ public class HallServiceImpl implements HallService {
             HallFilter filter,
             Pageable pageable
     ) {
-        Specification<Hall> spec = HallSpecification.filterByHallFilter( filter );
+        Specification<Hall> spec = Specification.allOf(
+                HallSpecification.filterByHallFilter(filter),
+                HallSpecification.accessibleBy(accessGuard.currentPrincipal(), Permission.INFRASTRUCTURE_READ)
+        );
         Page<Hall> page = hallRepository.findAll( spec, pageable );
 
         return new PageModel<>(
@@ -81,6 +93,12 @@ public class HallServiceImpl implements HallService {
     public HallDetailsResponse create(HallCreateRequest request) {
         Venue venue = venueRepository.findByIdAndDeletedAtIsNull( request.venueId() )
                 .orElseThrow( () -> new EntityNotFoundException( "Venue", request.venueId() ) );
+
+        accessGuard.requireVenuePermission(
+                venue.getOrganizationId(),
+                venue.getId(),
+                Permission.INFRASTRUCTURE_WRITE
+        );
 
         Hall entity = hallMapper.toEntity( request );
         entity.setVenue( venue );
@@ -99,6 +117,12 @@ public class HallServiceImpl implements HallService {
         Hall hall = hallRepository.findById( id )
                 .orElseThrow( () -> new EntityNotFoundException( "Hall", id ) );
 
+        accessGuard.requireVenuePermission(
+                hall.getVenue().getOrganizationId(),
+                hall.getVenue().getId(),
+                Permission.INFRASTRUCTURE_WRITE
+        );
+
         String oldName = hall.getName();
         Long oldVenueId = hall.getVenueId();
 
@@ -111,6 +135,13 @@ public class HallServiceImpl implements HallService {
                 venue = venueRepository.findById( request.venueId() )
                         .orElseThrow(() -> new EntityNotFoundException("Venue", request.venueId()));
             }
+
+            accessGuard.requireVenuePermission(
+                    venue.getOrganizationId(),
+                    venue.getId(),
+                    Permission.INFRASTRUCTURE_WRITE
+            );
+
             hall.setVenue( venue );
         }
 
@@ -135,6 +166,12 @@ public class HallServiceImpl implements HallService {
     public void delete(Long id, boolean cascade) {
         Hall hall = hallRepository.findById( id )
                 .orElseThrow( () -> new EntityNotFoundException( "Hall", id ) );
+
+        accessGuard.requireVenuePermission(
+                hall.getVenue().getOrganizationId(),
+                hall.getVenue().getId(),
+                Permission.INFRASTRUCTURE_WRITE
+        );
 
         if (hall.isDeleted()) {
             return;
@@ -163,6 +200,12 @@ public class HallServiceImpl implements HallService {
     public HallDetailsResponse restore(Long id, boolean cascade) {
         Hall hall = hallRepository.findById(id)
                 .orElseThrow( () -> new EntityNotFoundException( "Hall", id ) );
+
+        accessGuard.requireVenuePermission(
+                hall.getVenue().getOrganizationId(),
+                hall.getVenue().getId(),
+                Permission.INFRASTRUCTURE_WRITE
+        );
 
         if ( !hall.isDeleted() ) {
             throw new EntityNotDeletedException("Hall", id);

@@ -2,6 +2,7 @@ package dev.kostya.ticketplatform.infrastructure.services;
 
 import dev.kostya.ticketplatform.common.dto.base.EntityMetadata;
 import dev.kostya.ticketplatform.common.dto.base.EntityReference;
+import dev.kostya.ticketplatform.common.enums.Permission;
 import dev.kostya.ticketplatform.common.events.infrastructure.HallSyncedEvent;
 import dev.kostya.ticketplatform.common.events.infrastructure.InfrastructureEntityDeletedEvent;
 import dev.kostya.ticketplatform.common.events.infrastructure.InfrastructureEntityRestoredEvent;
@@ -9,6 +10,8 @@ import dev.kostya.ticketplatform.common.events.infrastructure.InfrastructureEnti
 import dev.kostya.ticketplatform.common.exception.ConflictException;
 import dev.kostya.ticketplatform.common.exception.EntityNotDeletedException;
 import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
+import dev.kostya.ticketplatform.common.exception.ForbiddenException;
+import dev.kostya.ticketplatform.common.security.AccessGuard;
 import dev.kostya.ticketplatform.infrastructure.dto.request.HallCreateRequest;
 import dev.kostya.ticketplatform.infrastructure.dto.request.HallUpdateRequest;
 import dev.kostya.ticketplatform.infrastructure.dto.response.HallDetailsResponse;
@@ -49,6 +52,8 @@ class HallServiceImplTest {
     private InfrastructureEventPublisher eventPublisher;
     @Mock
     private HallMapper hallMapper;
+    @Mock
+    private AccessGuard accessGuard;
 
     @InjectMocks
     private HallServiceImpl hallService;
@@ -62,6 +67,7 @@ class HallServiceImplTest {
         venue = new Venue();
         venue.setId(10L);
         venue.setName("Main Arena");
+        venue.setOrganizationId(50L);
 
         hall = new Hall();
         hall.setId(100L);
@@ -110,6 +116,7 @@ class HallServiceImplTest {
     void update_nameOrVenueChanged_publishesHallSyncedEvent() {
         Venue newVenue = new Venue();
         newVenue.setId(20L);
+        newVenue.setOrganizationId(50L);
 
         HallUpdateRequest request = new HallUpdateRequest("Blue Hall", 20L, null, null);
         when(hallRepository.findById(100L)).thenReturn(Optional.of(hall));
@@ -124,6 +131,8 @@ class HallServiceImplTest {
 
         ArgumentCaptor<HallSyncedEvent> captor = ArgumentCaptor.forClass(HallSyncedEvent.class);
         verify(eventPublisher).publishHallSynced(captor.capture());
+        verify(accessGuard).requireVenuePermission(50L, 10L, Permission.INFRASTRUCTURE_WRITE);
+        verify(accessGuard).requireVenuePermission(50L, 20L, Permission.INFRASTRUCTURE_WRITE);
         assertEquals(20L, captor.getValue().venueId());
         assertEquals("Blue Hall", captor.getValue().name());
     }
@@ -189,5 +198,16 @@ class HallServiceImplTest {
         assertEquals(InfrastructureEntityType.HALL, captor.getValue().entityType());
         assertEquals(100L, captor.getValue().entityId());
         assertEquals(opId, captor.getValue().deletionOperationId());
+    }
+
+    @Test
+    void create_forbiddenForVenue_throwsForbiddenException() {
+        HallCreateRequest request = new HallCreateRequest("Red Hall", 10L, null);
+        when(venueRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(venue));
+        doThrow(new ForbiddenException("Missing permission"))
+                .when(accessGuard).requireVenuePermission(50L, 10L, Permission.INFRASTRUCTURE_WRITE);
+
+        assertThrows(ForbiddenException.class, () -> hallService.create(request));
+        verifyNoInteractions(hallRepository, eventPublisher);
     }
 }

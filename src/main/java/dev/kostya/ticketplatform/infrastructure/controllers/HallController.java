@@ -67,7 +67,7 @@ public class HallController {
             @ApiResponse(responseCode = "403", description = "Недостаточно прав",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('INFRASTRUCTURE_READ')")
     @GetMapping()
     @ResponseStatus(HttpStatus.OK)
     public PageModel<HallDetailsResponse> getHalls(
@@ -93,7 +93,7 @@ public class HallController {
             @ApiResponse(responseCode = "404", description = "Зал не найден",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('INFRASTRUCTURE_READ')")
     @GetMapping("/{id}")
     @ResponseStatus(HttpStatus.OK)
     public HallWithChildrenResponse getHall(
@@ -115,7 +115,7 @@ public class HallController {
             @ApiResponse(responseCode = "403", description = "Недостаточно прав",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('INFRASTRUCTURE_WRITE')")
     @PostMapping()
     @ResponseStatus(HttpStatus.CREATED)
     public HallDetailsResponse createHall(
@@ -138,7 +138,7 @@ public class HallController {
             @ApiResponse(responseCode = "404", description = "Зал не найден",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('INFRASTRUCTURE_WRITE')")
     @PatchMapping("/{id}")
     @ResponseStatus(HttpStatus.OK)
     public HallDetailsResponse updateHall(
@@ -160,7 +160,7 @@ public class HallController {
             @ApiResponse(responseCode = "404", description = "Зал не найден",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('INFRASTRUCTURE_WRITE')")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteHall(
@@ -182,7 +182,7 @@ public class HallController {
             @ApiResponse(responseCode = "404", description = "Зал не найден",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAuthority('INFRASTRUCTURE_WRITE')")
     @PostMapping("/{id}/restore")
     @ResponseStatus(HttpStatus.OK)
     public HallDetailsResponse restoreHall(

@@ -5,8 +5,5 @@ public enum Role {
     ROLE_CLIENT,
     ROLE_STAFF,
     ROLE_ADMIN,
-    ROLE_SERVER,
-
-    @Deprecated ROLE_MANAGER,
-    @Deprecated ROLE_CASHIER
+    ROLE_SERVER
 }

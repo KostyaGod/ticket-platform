@@ -1,17 +1,21 @@
 package dev.kostya.ticketplatform.infrastructure.services;
 
 import dev.kostya.ticketplatform.common.dto.base.EntityMetadata;
+import dev.kostya.ticketplatform.common.enums.Permission;
 import dev.kostya.ticketplatform.common.events.infrastructure.InfrastructureEntityDeletedEvent;
 import dev.kostya.ticketplatform.common.events.infrastructure.InfrastructureEntityRestoredEvent;
 import dev.kostya.ticketplatform.common.events.infrastructure.InfrastructureEntityType;
 import dev.kostya.ticketplatform.common.exception.ConflictException;
 import dev.kostya.ticketplatform.common.exception.EntityNotDeletedException;
 import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
+import dev.kostya.ticketplatform.common.exception.ForbiddenException;
+import dev.kostya.ticketplatform.common.security.AccessGuard;
 import dev.kostya.ticketplatform.infrastructure.dto.request.SeatCreateRequest;
 import dev.kostya.ticketplatform.infrastructure.dto.request.SeatUpdateRequest;
 import dev.kostya.ticketplatform.infrastructure.dto.response.SeatDetailsResponse;
 import dev.kostya.ticketplatform.infrastructure.entity.Hall;
 import dev.kostya.ticketplatform.infrastructure.entity.Seat;
+import dev.kostya.ticketplatform.infrastructure.entity.Venue;
 import dev.kostya.ticketplatform.infrastructure.enums.SeatType;
 import dev.kostya.ticketplatform.infrastructure.integration.events.InfrastructureEventPublisher;
 import dev.kostya.ticketplatform.infrastructure.mapper.SeatMapper;
@@ -42,6 +46,8 @@ class SeatServiceImplTest {
     private InfrastructureEventPublisher eventPublisher;
     @Mock
     private SeatMapper seatMapper;
+    @Mock
+    private AccessGuard accessGuard;
 
     @InjectMocks
     private SeatServiceImpl seatService;
@@ -52,9 +58,14 @@ class SeatServiceImplTest {
 
     @BeforeEach
     void setUp() {
+        Venue venue = new Venue();
+        venue.setId(10L);
+        venue.setOrganizationId(50L);
+
         hall = new Hall();
         hall.setId(100L);
         hall.setName("Main Hall");
+        hall.setVenue(venue);
 
         seat = new Seat();
         seat.setId(500L);
@@ -95,6 +106,7 @@ class SeatServiceImplTest {
     void update_hallChangedForActiveSeat_usesActiveHallLookup() {
         Hall otherHall = new Hall();
         otherHall.setId(200L);
+        otherHall.setVenue(hall.getVenue());
         SeatUpdateRequest request = new SeatUpdateRequest(200L, null, null, SeatType.COMFORT, null);
 
         when(seatRepository.findById(500L)).thenReturn(Optional.of(seat));
@@ -165,5 +177,16 @@ class SeatServiceImplTest {
         assertEquals(InfrastructureEntityType.SEAT, captor.getValue().entityType());
         assertEquals(500L, captor.getValue().entityId());
         assertEquals(opId, captor.getValue().deletionOperationId());
+    }
+
+    @Test
+    void update_forbiddenForVenue_throwsForbiddenException() {
+        SeatUpdateRequest request = new SeatUpdateRequest(null, null, null, SeatType.COMFORT, null);
+        when(seatRepository.findById(500L)).thenReturn(Optional.of(seat));
+        doThrow(new ForbiddenException("Missing permission"))
+                .when(accessGuard).requireVenuePermission(50L, 10L, Permission.INFRASTRUCTURE_WRITE);
+
+        assertThrows(ForbiddenException.class, () -> seatService.update(500L, request));
+        verifyNoInteractions(seatMapper);
     }
 }

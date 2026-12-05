@@ -71,7 +71,7 @@ public class SeatController {
             @ApiResponse(responseCode = "403", description = "Недостаточно прав",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('INFRASTRUCTURE_READ')")
     @GetMapping()
     @ResponseStatus(HttpStatus.OK)
     public PageModel<SeatDetailsResponse> getSeats(
@@ -97,7 +97,7 @@ public class SeatController {
             @ApiResponse(responseCode = "404", description = "Место не найдено",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('INFRASTRUCTURE_READ')")
     @GetMapping("/{id}")
     @ResponseStatus(HttpStatus.OK)
     public SeatDetailsResponse getSeat(
@@ -119,7 +119,7 @@ public class SeatController {
             @ApiResponse(responseCode = "403", description = "Недостаточно прав",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('INFRASTRUCTURE_WRITE')")
     @PostMapping()
     @ResponseStatus(HttpStatus.CREATED)
     public SeatDetailsResponse createSeat(
@@ -142,7 +142,7 @@ public class SeatController {
             @ApiResponse(responseCode = "404", description = "Место не найдено",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('INFRASTRUCTURE_WRITE')")
     @PatchMapping("/{id}")
     @ResponseStatus(HttpStatus.OK)
     public SeatDetailsResponse updateSeat(
@@ -164,7 +164,7 @@ public class SeatController {
             @ApiResponse(responseCode = "404", description = "Место не найдено",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('INFRASTRUCTURE_WRITE')")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteSeat(
@@ -192,7 +192,7 @@ public class SeatController {
             @ApiResponse(responseCode = "404", description = "Место не найдено",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('INFRASTRUCTURE_WRITE')")
     @PostMapping("/{id}/restore")
     @ResponseStatus(HttpStatus.OK)
     public SeatDetailsResponse restoreSeat(
