@@ -11,7 +11,6 @@ import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
 import dev.kostya.ticketplatform.common.exception.ForbiddenException;
 import dev.kostya.ticketplatform.common.security.AccessGuard;
 import dev.kostya.ticketplatform.common.security.UserPrincipal;
-import dev.kostya.ticketplatform.order.access.RoomAccessValidator;
 import dev.kostya.ticketplatform.order.dto.request.CashierCheckoutRequest;
 import dev.kostya.ticketplatform.order.dto.request.CheckoutRequest;
 import dev.kostya.ticketplatform.order.dto.request.OrderFilter;
@@ -22,7 +21,6 @@ import dev.kostya.ticketplatform.order.entity.OrderSessionSnapshot;
 import dev.kostya.ticketplatform.order.enums.ClientTicketFilter;
 import dev.kostya.ticketplatform.order.enums.OrderItemStatus;
 import dev.kostya.ticketplatform.order.enums.OrderStatus;
-import dev.kostya.ticketplatform.order.enums.TicketStatus;
 import dev.kostya.ticketplatform.order.events.OrderPaymentEventPublisher;
 import dev.kostya.ticketplatform.order.mapper.OrderMapper;
 import dev.kostya.ticketplatform.order.repositories.OrderItemRepository;
@@ -54,7 +52,6 @@ public class OrderServiceImpl implements OrderService {
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
     private final SeatHoldRepository seatHoldRepository;
-    private final RoomAccessValidator roomAccessValidator;
     private final OrderPaymentEventPublisher eventPublisher;
     private final OrderMapper orderMapper;
     private final SessionSnapshotRepository sessionSnapshotRepository;
@@ -64,7 +61,6 @@ public class OrderServiceImpl implements OrderService {
     public CheckoutAcceptedResponse checkout(
             Long sessionId,
             Long userId,
-            Role role,
             CheckoutRequest request
     ) {
         if (request.paymentMethod() == PaymentMethod.CASH) {
@@ -75,7 +71,6 @@ public class OrderServiceImpl implements OrderService {
                 sessionId,
                 request.ticketIds(),
                 userId,
-                role,
                 userId,
                 null,
                 request.paymentMethod(),
@@ -169,13 +164,11 @@ public class OrderServiceImpl implements OrderService {
     public OrderDetailsResponse cashierCheckout(
             Long sessionId,
             Long cashierId,
-            Role role,
             CashierCheckoutRequest request) {
         return initiateCheckout(
                 sessionId,
                 request.ticketIds(),
                 cashierId,
-                role,
                 request.customerId(),
                 cashierId,
                 request.paymentMethod(),
@@ -252,14 +245,11 @@ public class OrderServiceImpl implements OrderService {
             Long sessionId,
             Set<Long> ticketIds,
             Long holdOwnerId,
-            Role actorRole,
             Long orderUserId,
             Long orderCashierId,
             PaymentMethod paymentMethod,
             boolean simulateFailure
     ) {
-        roomAccessValidator.validateAccess( sessionId, holdOwnerId, actorRole );
-
         Optional<Long> notOwnedTicket = seatHoldRepository
                 .findFirstNotOwnedByUser( sessionId, holdOwnerId, ticketIds );
         if (notOwnedTicket.isPresent()) {

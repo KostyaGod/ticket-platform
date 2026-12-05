@@ -10,7 +10,6 @@ import dev.kostya.ticketplatform.common.exception.ForbiddenException;
 import dev.kostya.ticketplatform.common.security.AccessGuard;
 import dev.kostya.ticketplatform.common.security.AccessScope;
 import dev.kostya.ticketplatform.common.security.UserPrincipal;
-import dev.kostya.ticketplatform.order.access.RoomAccessValidator;
 import dev.kostya.ticketplatform.order.config.HoldProperties;
 import dev.kostya.ticketplatform.order.dto.request.SeatHoldRequest;
 import dev.kostya.ticketplatform.order.dto.response.HoldStateResponse;
@@ -47,8 +46,6 @@ class SeatHoldServiceImplTest {
     private TicketRepository ticketRepository;
     @Mock
     private SessionSnapshotRepository sessionSnapshotRepository;
-    @Mock
-    private RoomAccessValidator roomAccessValidator;
     @Mock
     private AccessGuard accessGuard;
     @Spy
@@ -88,7 +85,6 @@ class SeatHoldServiceImplTest {
 
         HoldStateResponse response = seatHoldService.holdSeats(10L, clientPrincipal, request);
 
-        verify(roomAccessValidator).validateAccess(10L, 5L, Role.ROLE_CLIENT);
         assertEquals(10L, response.sessionId());
         assertEquals(List.of(100L), response.heldTicketIds());
         assertEquals(90L, response.remainingTtlSeconds());

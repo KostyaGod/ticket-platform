@@ -56,7 +56,7 @@ public class OrderController {
             @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody CheckoutRequest request
     ) {
-        return orderService.checkout(sessionId, principal.getId(), principal.getRole(), request);
+        return orderService.checkout(sessionId, principal.getId(), request);
     }
 
     @Operation(
@@ -140,7 +140,7 @@ public class OrderController {
             @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody CashierCheckoutRequest request
     ) {
-        return orderService.cashierCheckout(sessionId, principal.getId(), principal.getRole(), request);
+        return orderService.cashierCheckout(sessionId, principal.getId(), request);
     }
 
     @Operation(

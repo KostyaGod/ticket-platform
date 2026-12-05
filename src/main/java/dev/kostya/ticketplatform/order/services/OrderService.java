@@ -12,7 +12,7 @@ import org.springframework.data.domain.Pageable;
 public interface OrderService {
 
     // --- Клиентские операции ---
-    CheckoutAcceptedResponse checkout(Long sessionId, Long userId, Role role, CheckoutRequest request);
+    CheckoutAcceptedResponse checkout(Long sessionId, Long userId, CheckoutRequest request);
 
     CheckoutStatusResponse getCheckoutStatus(Long orderOwnerId, String orderNumber);
 
@@ -23,7 +23,7 @@ public interface OrderService {
     TicketResponse refundMyTicket(Long userId, Long itemId);
 
     // --- Операции кассира / менеджера / админа ---
-    OrderDetailsResponse cashierCheckout(Long sessionId, Long cashierId, Role role, CashierCheckoutRequest request);
+    OrderDetailsResponse cashierCheckout(Long sessionId, Long cashierId, CashierCheckoutRequest request);
 
     OrderDetailsResponse refundOrderItem(Long orderId, Long itemId);
 

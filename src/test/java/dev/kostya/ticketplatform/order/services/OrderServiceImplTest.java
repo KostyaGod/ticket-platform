@@ -13,7 +13,6 @@ import dev.kostya.ticketplatform.common.exception.ForbiddenException;
 import dev.kostya.ticketplatform.common.security.AccessGuard;
 import dev.kostya.ticketplatform.common.security.AccessScope;
 import dev.kostya.ticketplatform.common.security.UserPrincipal;
-import dev.kostya.ticketplatform.order.access.RoomAccessValidator;
 import dev.kostya.ticketplatform.order.dto.request.CashierCheckoutRequest;
 import dev.kostya.ticketplatform.order.dto.request.CheckoutRequest;
 import dev.kostya.ticketplatform.order.dto.response.CheckoutAcceptedResponse;
@@ -70,8 +69,6 @@ class OrderServiceImplTest {
     @Mock
     private SeatHoldRepository seatHoldRepository;
     @Mock
-    private RoomAccessValidator roomAccessValidator;
-    @Mock
     private OrderPaymentEventPublisher eventPublisher;
     @Mock
     private OrderMapper orderMapper;
@@ -88,9 +85,9 @@ class OrderServiceImplTest {
         CheckoutRequest request = new CheckoutRequest(Set.of(10L), PaymentMethod.CASH, false);
 
         assertThrows(BadRequestException.class,
-                () -> orderService.checkout(1L, 5L, Role.ROLE_CLIENT, request));
+                () -> orderService.checkout(1L, 5L, request));
 
-        verifyNoInteractions(roomAccessValidator, seatHoldRepository, transactionHelper);
+        verifyNoInteractions(seatHoldRepository, transactionHelper);
     }
 
     @Test
@@ -100,9 +97,8 @@ class OrderServiceImplTest {
                 .thenReturn(Optional.of(11L));
 
         assertThrows(ConflictException.class,
-                () -> orderService.checkout(1L, 5L, Role.ROLE_CLIENT, request));
+                () -> orderService.checkout(1L, 5L, request));
 
-        verify(roomAccessValidator).validateAccess(1L, 5L, Role.ROLE_CLIENT);
         verifyNoInteractions(transactionHelper);
     }
 
@@ -122,10 +118,9 @@ class OrderServiceImplTest {
                 .thenReturn(details);
         when(orderMapper.toCheckoutAccepted(details)).thenReturn(accepted);
 
-        CheckoutAcceptedResponse result = orderService.checkout(1L, 5L, Role.ROLE_CLIENT, request);
+        CheckoutAcceptedResponse result = orderService.checkout(1L, 5L, request);
 
         assertSame(accepted, result);
-        verify(roomAccessValidator).validateAccess(1L, 5L, Role.ROLE_CLIENT);
     }
 
     @Test
@@ -140,10 +135,9 @@ class OrderServiceImplTest {
         when(transactionHelper.createPendingOrder(1L, Set.of(10L), 42L, 7L, PaymentMethod.CASH, false))
                 .thenReturn(details);
 
-        OrderDetailsResponse result = orderService.cashierCheckout(1L, 7L, Role.ROLE_STAFF, request);
+        OrderDetailsResponse result = orderService.cashierCheckout(1L, 7L, request);
 
         assertSame(details, result);
-        verify(roomAccessValidator).validateAccess(1L, 7L, Role.ROLE_STAFF);
     }
 
     @Test

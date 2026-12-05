@@ -7,7 +7,6 @@ import dev.kostya.ticketplatform.common.exception.ConflictException;
 import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
 import dev.kostya.ticketplatform.common.security.AccessGuard;
 import dev.kostya.ticketplatform.common.security.UserPrincipal;
-import dev.kostya.ticketplatform.order.access.RoomAccessValidator;
 import dev.kostya.ticketplatform.order.config.HoldProperties;
 import dev.kostya.ticketplatform.order.dto.request.SeatHoldRequest;
 import dev.kostya.ticketplatform.order.dto.response.HoldStateResponse;
@@ -29,7 +28,6 @@ public class SeatHoldServiceImpl implements SeatHoldService {
     private final SeatHoldRepository seatHoldRepository;
     private final TicketRepository ticketRepository;
     private final SessionSnapshotRepository sessionSnapshotRepository;
-    private final RoomAccessValidator roomAccessValidator;
     private final HoldProperties holdProperties;
     private final AccessGuard accessGuard;
 
@@ -43,7 +41,6 @@ public class SeatHoldServiceImpl implements SeatHoldService {
         Long userId = principal.getId();
         Set<Long> ticketIds = request.ticketIds();
 
-        roomAccessValidator.validateAccess( sessionId, userId, principal.getRole() );
 
         OrderSessionSnapshot session = sessionSnapshotRepository.findById( sessionId )
                 .orElseThrow( () -> new EntityNotFoundException( "Tickets for session", sessionId ) );
