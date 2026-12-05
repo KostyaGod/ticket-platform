@@ -1,12 +1,16 @@
 package dev.kostya.ticketplatform.order.services;
 
 import dev.kostya.ticketplatform.common.dto.base.PageModel;
+import dev.kostya.ticketplatform.common.enums.Permission;
 import dev.kostya.ticketplatform.common.enums.Role;
 import dev.kostya.ticketplatform.common.enums.PaymentMethod;
 import dev.kostya.ticketplatform.common.events.payment.RefundRequestedEvent;
 import dev.kostya.ticketplatform.common.exception.BadRequestException;
 import dev.kostya.ticketplatform.common.exception.ConflictException;
 import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
+import dev.kostya.ticketplatform.common.exception.ForbiddenException;
+import dev.kostya.ticketplatform.common.security.AccessGuard;
+import dev.kostya.ticketplatform.common.security.UserPrincipal;
 import dev.kostya.ticketplatform.order.access.RoomAccessValidator;
 import dev.kostya.ticketplatform.order.dto.request.CashierCheckoutRequest;
 import dev.kostya.ticketplatform.order.dto.request.CheckoutRequest;
@@ -14,6 +18,7 @@ import dev.kostya.ticketplatform.order.dto.request.OrderFilter;
 import dev.kostya.ticketplatform.order.dto.response.*;
 import dev.kostya.ticketplatform.order.entity.Order;
 import dev.kostya.ticketplatform.order.entity.OrderItem;
+import dev.kostya.ticketplatform.order.entity.OrderSessionSnapshot;
 import dev.kostya.ticketplatform.order.enums.ClientTicketFilter;
 import dev.kostya.ticketplatform.order.enums.OrderItemStatus;
 import dev.kostya.ticketplatform.order.enums.OrderStatus;
@@ -23,6 +28,7 @@ import dev.kostya.ticketplatform.order.mapper.OrderMapper;
 import dev.kostya.ticketplatform.order.repositories.OrderItemRepository;
 import dev.kostya.ticketplatform.order.repositories.OrderRepository;
 import dev.kostya.ticketplatform.order.repositories.SeatHoldRepository;
+import dev.kostya.ticketplatform.order.repositories.SessionSnapshotRepository;
 import dev.kostya.ticketplatform.order.specifications.OrderSpecification;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -51,6 +57,8 @@ public class OrderServiceImpl implements OrderService {
     private final RoomAccessValidator roomAccessValidator;
     private final OrderPaymentEventPublisher eventPublisher;
     private final OrderMapper orderMapper;
+    private final SessionSnapshotRepository sessionSnapshotRepository;
+    private final AccessGuard accessGuard;
 
     @Override
     public CheckoutAcceptedResponse checkout(
@@ -180,7 +188,7 @@ public class OrderServiceImpl implements OrderService {
     public OrderDetailsResponse refundOrderItem(Long orderId, Long itemId) {
         OrderItem item = orderItemRepository.findWithOrderAndTicketByIdAndOrderId( itemId, orderId )
                 .orElseThrow(() -> new EntityNotFoundException( "OrderItem", itemId ));
-
+        requireSessionPermission(item.getEventSessionId(), Permission.ORDER_REFUND);
         requestSingleItemRefund( item );
 
         Order updated = orderRepository.findWithItemsAndTicketsById( orderId )
@@ -193,13 +201,12 @@ public class OrderServiceImpl implements OrderService {
     public OrderDetailsResponse refundFullOrder(Long orderId) {
         Order order = orderRepository.findWithItemsAndTicketsById( orderId )
                 .orElseThrow(() -> new EntityNotFoundException("Order", orderId));
-
+        requireOrderSessionPermission(order, Permission.ORDER_REFUND);
         validateOrderRefundable( order );
 
         List<OrderItem> activeItems = order.getItems().stream()
                 .filter( i -> i.getItemStatus() == OrderItemStatus.ACTIVE )
                 .toList();
-
         if (activeItems.isEmpty()) {
             throw new ConflictException("Order " + orderId + " has no active items to refund");
         }
@@ -223,11 +230,12 @@ public class OrderServiceImpl implements OrderService {
     @Transactional(readOnly = true)
     @Override
     public PageModel<OrderSummaryResponse> searchOrders(OrderFilter filter, Pageable pageable) {
-        Page<Order> page = orderRepository.findAll(
-                OrderSpecification.build( filter ),
-                pageable
+        UserPrincipal principal = accessGuard.currentPrincipal();
+        Specification<Order> spec = Specification.allOf(
+                OrderSpecification.build(filter),
+                OrderSpecification.accessibleBy(principal, Permission.ORDER_READ)
         );
-
+        Page<Order> page = orderRepository.findAll(spec, pageable);
         return new PageModel<>( page, orderMapper::toSummaryList );
     }
 
@@ -236,7 +244,7 @@ public class OrderServiceImpl implements OrderService {
     public OrderDetailsResponse getOrderById(Long orderId) {
         Order order = orderRepository.findWithItemsAndTicketsById( orderId )
                 .orElseThrow(() -> new EntityNotFoundException("Order", orderId));
-
+        requireOrderSessionPermission(order, Permission.ORDER_READ);
         return orderMapper.toDetails( order );
     }
 
@@ -267,6 +275,29 @@ public class OrderServiceImpl implements OrderService {
                 orderCashierId,
                 paymentMethod,
                 simulateFailure
+        );
+    }
+
+    private void requireOrderSessionPermission(Order order, Permission permission) {
+        if (accessGuard.currentPrincipal().hasGlobalAccess()) {
+            return;
+        }
+        if (order.getItems().isEmpty()) {
+            throw new ForbiddenException("Cannot verify venue ownership for empty order " + order.getId());
+        }
+        requireSessionPermission(order.getItems().getFirst().getEventSessionId(), permission);
+    }
+
+    private void requireSessionPermission(Long sessionId, Permission permission) {
+        if (accessGuard.currentPrincipal().hasGlobalAccess()) {
+            return;
+        }
+        OrderSessionSnapshot session = sessionSnapshotRepository.findById(sessionId)
+                .orElseThrow(() -> new EntityNotFoundException("Session", sessionId));
+        accessGuard.requireVenuePermission(
+                session.getOrganizationId(),
+                session.getVenueId(),
+                permission
         );
     }
 

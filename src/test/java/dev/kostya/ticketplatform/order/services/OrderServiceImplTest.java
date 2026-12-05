@@ -2,11 +2,17 @@ package dev.kostya.ticketplatform.order.services;
 
 import dev.kostya.ticketplatform.common.dto.base.EntityAuditMetadata;
 import dev.kostya.ticketplatform.common.enums.PaymentMethod;
+import dev.kostya.ticketplatform.common.enums.Permission;
 import dev.kostya.ticketplatform.common.enums.Role;
+import dev.kostya.ticketplatform.common.enums.ScopedRole;
 import dev.kostya.ticketplatform.common.events.payment.RefundRequestedEvent;
 import dev.kostya.ticketplatform.common.exception.BadRequestException;
 import dev.kostya.ticketplatform.common.exception.ConflictException;
 import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
+import dev.kostya.ticketplatform.common.exception.ForbiddenException;
+import dev.kostya.ticketplatform.common.security.AccessGuard;
+import dev.kostya.ticketplatform.common.security.AccessScope;
+import dev.kostya.ticketplatform.common.security.UserPrincipal;
 import dev.kostya.ticketplatform.order.access.RoomAccessValidator;
 import dev.kostya.ticketplatform.order.dto.request.CashierCheckoutRequest;
 import dev.kostya.ticketplatform.order.dto.request.CheckoutRequest;
@@ -16,6 +22,7 @@ import dev.kostya.ticketplatform.order.dto.response.OrderDetailsResponse;
 import dev.kostya.ticketplatform.order.dto.response.TicketResponse;
 import dev.kostya.ticketplatform.order.entity.Order;
 import dev.kostya.ticketplatform.order.entity.OrderItem;
+import dev.kostya.ticketplatform.order.entity.OrderSessionSnapshot;
 import dev.kostya.ticketplatform.order.enums.ClientTicketFilter;
 import dev.kostya.ticketplatform.order.enums.OrderItemStatus;
 import dev.kostya.ticketplatform.order.enums.OrderStatus;
@@ -24,6 +31,7 @@ import dev.kostya.ticketplatform.order.mapper.OrderMapper;
 import dev.kostya.ticketplatform.order.repositories.OrderItemRepository;
 import dev.kostya.ticketplatform.order.repositories.OrderRepository;
 import dev.kostya.ticketplatform.order.repositories.SeatHoldRepository;
+import dev.kostya.ticketplatform.order.repositories.SessionSnapshotRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -35,6 +43,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -66,6 +75,10 @@ class OrderServiceImplTest {
     private OrderPaymentEventPublisher eventPublisher;
     @Mock
     private OrderMapper orderMapper;
+    @Mock
+    private SessionSnapshotRepository sessionSnapshotRepository;
+    @Mock
+    private AccessGuard accessGuard;
 
     @InjectMocks
     private OrderServiceImpl orderService;
@@ -282,6 +295,7 @@ class OrderServiceImplTest {
                 OrderStatus.PARTIALLY_REFUNDED, null, null, List.of(), new EntityAuditMetadata<>(order)
         );
 
+        when(accessGuard.currentPrincipal()).thenReturn(new UserPrincipal(1L, Role.ROLE_ADMIN));
         when(orderRepository.findWithItemsAndTicketsById(100L)).thenReturn(Optional.of(order));
         when(orderMapper.toDetails(order)).thenReturn(details);
 
@@ -304,6 +318,7 @@ class OrderServiceImplTest {
         order.setId(100L);
         order.setOrderStatus(OrderStatus.PENDING_PAYMENT);
 
+        when(accessGuard.currentPrincipal()).thenReturn(new UserPrincipal(1L, Role.ROLE_ADMIN));
         when(orderRepository.findWithItemsAndTicketsById(100L)).thenReturn(Optional.of(order));
 
         assertThrows(ConflictException.class, () -> orderService.refundFullOrder(100L));
@@ -320,10 +335,81 @@ class OrderServiceImplTest {
         pendingRefund.setItemStatus(OrderItemStatus.REFUND_PENDING);
         order.addItem(pendingRefund);
 
+        when(accessGuard.currentPrincipal()).thenReturn(new UserPrincipal(1L, Role.ROLE_ADMIN));
         when(orderRepository.findWithItemsAndTicketsById(100L)).thenReturn(Optional.of(order));
 
         assertThrows(ConflictException.class, () -> orderService.refundFullOrder(100L));
         verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void getOrderById_staffOnOwnVenue_checksOrderReadPermission() {
+        UserPrincipal staff = new UserPrincipal(
+                7L, Role.ROLE_STAFF, List.of(new AccessScope(100L, 200L, ScopedRole.CASHIER))
+        );
+        OrderSessionSnapshot snapshot = new OrderSessionSnapshot();
+        snapshot.setId(10L);
+        snapshot.setOrganizationId(100L);
+        snapshot.setVenueId(200L);
+
+        Order order = new Order();
+        order.setId(100L);
+        OrderItem item = new OrderItem();
+        item.setEventSessionId(10L);
+        order.addItem(item);
+
+        OrderDetailsResponse expected = new OrderDetailsResponse(
+                100L, "ORD-1", 5L, 7L, BigDecimal.TEN, BigDecimal.ZERO,
+                OrderStatus.PAID, null, null, List.of(), null
+        );
+
+        when(orderRepository.findWithItemsAndTicketsById(100L)).thenReturn(Optional.of(order));
+        when(accessGuard.currentPrincipal()).thenReturn(staff);
+        when(sessionSnapshotRepository.findById(10L)).thenReturn(Optional.of(snapshot));
+        when(orderMapper.toDetails(order)).thenReturn(expected);
+
+        OrderDetailsResponse result = orderService.getOrderById(100L);
+
+        assertSame(expected, result);
+        verify(accessGuard).requireVenuePermission(100L, 200L, Permission.ORDER_READ);
+    }
+
+    @Test
+    void refundOrderItem_staffFromAnotherVenue_throwsForbiddenBeforeMutatingItem() {
+        UserPrincipal staff = new UserPrincipal(
+                7L, Role.ROLE_STAFF, List.of(new AccessScope(100L, 999L, ScopedRole.CASHIER))
+        );
+        OrderSessionSnapshot snapshot = new OrderSessionSnapshot();
+        snapshot.setId(10L);
+        snapshot.setOrganizationId(100L);
+        snapshot.setVenueId(200L);
+
+        OrderItem item = new OrderItem();
+        item.setId(1L);
+        item.setEventSessionId(10L);
+        item.setItemStatus(OrderItemStatus.ACTIVE);
+
+        when(orderItemRepository.findWithOrderAndTicketByIdAndOrderId(1L, 100L)).thenReturn(Optional.of(item));
+        when(accessGuard.currentPrincipal()).thenReturn(staff);
+        when(sessionSnapshotRepository.findById(10L)).thenReturn(Optional.of(snapshot));
+        doThrow(new ForbiddenException("Missing permission"))
+                .when(accessGuard).requireVenuePermission(100L, 200L, Permission.ORDER_REFUND);
+
+        assertThrows(ForbiddenException.class, () -> orderService.refundOrderItem(100L, 1L));
+        assertEquals(OrderItemStatus.ACTIVE, item.getItemStatus());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void searchOrders_appliesAccessSpecificationAndMapsPage() {
+        when(accessGuard.currentPrincipal()).thenReturn(new UserPrincipal(1L, Role.ROLE_ADMIN));
+        Pageable pageable = PageRequest.of(0, 20);
+        when(orderRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(Page.empty(pageable));
+
+        orderService.searchOrders(null, pageable);
+
+        verify(orderRepository).findAll(any(Specification.class), eq(pageable));
     }
 }
 

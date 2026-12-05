@@ -132,7 +132,7 @@ public class OrderController {
             summary = "Запуск оформления заказа кассиром",
             description = "Резервирует удержанные кассиром места и асинхронно запускает оплату (включая CASH). Статус проверяйте через GET /orders/{orderId}"
     )
-    @PreAuthorize("hasRole('CASHIER')")
+    @PreAuthorize("hasAuthority('ORDER_SELL')")
     @PostMapping("/sessions/{sessionId}/cashier/checkout")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public OrderDetailsResponse cashierCheckout(
@@ -147,7 +147,7 @@ public class OrderController {
             summary = "Поиск заказов (бэк-офис)",
             description = "Пагинированный реестр заказов с фильтрацией по номеру, клиенту, кассиру, статусу и дате создания"
     )
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'CASHIER')")
+    @PreAuthorize("hasAuthority('ORDER_READ')")
     @GetMapping
     @ResponseStatus(HttpStatus.OK)
     public PageModel<OrderSummaryResponse> searchOrders(
@@ -161,7 +161,7 @@ public class OrderController {
             summary = "Детальная карточка заказа",
             description = "Возвращает финансовый чек со всеми позициями, статусами возвратов и причиной отказа оплаты"
     )
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'CASHIER')")
+    @PreAuthorize("hasAuthority('ORDER_READ')")
     @GetMapping("/{orderId}")
     @ResponseStatus(HttpStatus.OK)
     public OrderDetailsResponse getOrderById(@PathVariable Long orderId) {
@@ -172,7 +172,7 @@ public class OrderController {
             summary = "Запрос на полный возврат заказа",
             description = "Переводит все оставшиеся активные билеты чека в REFUND_PENDING и асинхронно запускает возврат"
     )
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'CASHIER')")
+    @PreAuthorize("hasAuthority('ORDER_REFUND')")
     @PostMapping("/{orderId}/refund")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public OrderDetailsResponse refundFullOrder(@PathVariable Long orderId) {
@@ -183,7 +183,7 @@ public class OrderController {
             summary = "Запрос на частичный возврат одной позиции заказа",
             description = "Переводит выбранную позицию в REFUND_PENDING и асинхронно запускает возврат по orderId и itemId"
     )
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'CASHIER')")
+    @PreAuthorize("hasAuthority('ORDER_REFUND')")
     @PostMapping("/{orderId}/items/{itemId}/refund")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public OrderDetailsResponse refundOrderItem(

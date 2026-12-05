@@ -1,10 +1,13 @@
 package dev.kostya.ticketplatform.order.services;
 
 import dev.kostya.ticketplatform.common.enums.PaymentMethod;
+import dev.kostya.ticketplatform.common.enums.Permission;
 import dev.kostya.ticketplatform.common.events.payment.PaymentRequestedEvent;
 import dev.kostya.ticketplatform.common.exception.BadRequestException;
 import dev.kostya.ticketplatform.common.exception.ConflictException;
 import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
+import dev.kostya.ticketplatform.common.exception.ForbiddenException;
+import dev.kostya.ticketplatform.common.security.AccessGuard;
 import dev.kostya.ticketplatform.order.dto.response.OrderDetailsResponse;
 import dev.kostya.ticketplatform.order.entity.Order;
 import dev.kostya.ticketplatform.order.entity.OrderSessionSnapshot;
@@ -49,6 +52,8 @@ class OrderTransactionHelperTest {
     private OrderPaymentEventPublisher eventPublisher;
     @Mock
     private OrderMapper orderMapper;
+    @Mock
+    private AccessGuard accessGuard;
 
     @InjectMocks
     private OrderTransactionHelper helper;
@@ -155,6 +160,33 @@ class OrderTransactionHelperTest {
 
         assertThrows(ConflictException.class,
                 () -> helper.createPendingOrder(10L, Set.of(100L), 5L, null, PaymentMethod.CARD, false));
+    }
+
+    @Test
+    void createPendingOrder_cashierOnOwnVenue_checksVenuePermissionAndSaves() {
+        when(sessionSnapshotRepository.findById(10L)).thenReturn(Optional.of(openSession));
+        when(ticketRepository.findAllById(Set.of(100L))).thenReturn(List.of(ticket1));
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> {
+            Order o = inv.getArgument(0);
+            o.setId(556L);
+            return o;
+        });
+
+        helper.createPendingOrder(10L, Set.of(100L), 42L, 7L, PaymentMethod.CASH, false);
+
+        verify(accessGuard).requireVenuePermission(1L, 2L, Permission.ORDER_SELL);
+        verify(orderRepository).save(any(Order.class));
+    }
+
+    @Test
+    void createPendingOrder_cashierFromAnotherVenue_throwsForbiddenBeforeCreatingOrder() {
+        when(sessionSnapshotRepository.findById(10L)).thenReturn(Optional.of(openSession));
+        doThrow(new ForbiddenException("Missing permission"))
+                .when(accessGuard).requireVenuePermission(1L, 2L, Permission.ORDER_SELL);
+
+        assertThrows(ForbiddenException.class,
+                () -> helper.createPendingOrder(10L, Set.of(100L), 42L, 7L, PaymentMethod.CASH, false));
+        verifyNoInteractions(ticketRepository, orderRepository, eventPublisher);
     }
 
     private Ticket createTicket(Long id, Long sessionId, int row, int seat, BigDecimal price, TicketStatus status) {
