@@ -42,7 +42,7 @@ public class TicketController {
             @ApiResponse(responseCode = "409", description = "Билеты для этого сеанса уже были сгенерированы",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAuthority('TICKET_WRITE')")
     @PostMapping("/sessions/{eventSessionId}/generate")
     @ResponseStatus(HttpStatus.CREATED)
     public TicketGenerationResponse generateTickets(
@@ -56,7 +56,7 @@ public class TicketController {
             summary = "Блокировка / разблокировка билета",
             description = "Переключает статус непроданного билета между AVAILABLE и BLOCKED"
     )
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAuthority('TICKET_WRITE')")
     @PatchMapping("/{ticketId}/status")
     @ResponseStatus(HttpStatus.OK)
     public TicketDetailsResponse updateTicketStatus(
@@ -70,7 +70,7 @@ public class TicketController {
             summary = "Изменение цены непроданного билета",
             description = "Обновляет цену билета в статусе AVAILABLE или BLOCKED"
     )
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAuthority('TICKET_WRITE')")
     @PatchMapping("/{ticketId}/price")
     @ResponseStatus(HttpStatus.OK)
     public TicketDetailsResponse updateTicketPrice(

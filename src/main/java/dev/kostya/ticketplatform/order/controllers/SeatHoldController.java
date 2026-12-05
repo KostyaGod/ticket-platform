@@ -39,7 +39,7 @@ public class SeatHoldController {
             @ApiResponse(responseCode = "409", description = "Одно или несколько мест уже заняты другим пользователем",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('CLIENT', 'CASHIER')")
+    @PreAuthorize("hasRole('CLIENT') or hasAuthority('ORDER_SELL')")
     @PostMapping("/sessions/{sessionId}")
     @ResponseStatus(HttpStatus.OK)
     public HoldStateResponse holdSeats(
@@ -47,14 +47,14 @@ public class SeatHoldController {
             @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody SeatHoldRequest request
     ) {
-        return seatHoldService.holdSeats(sessionId, principal.getId(), principal.getRole(), request);
+        return seatHoldService.holdSeats(sessionId, principal, request);
     }
 
     @Operation(
             summary = "Снять удержание с выбранных мест",
             description = "Освобождает переданную дельту мест (только если они принадлежат текущему пользователю) и возвращает обновлённый снимок корзины"
     )
-    @PreAuthorize("hasAnyRole('CLIENT', 'CASHIER')")
+    @PreAuthorize("hasRole('CLIENT') or hasAuthority('ORDER_SELL')")
     @DeleteMapping("/sessions/{sessionId}")
     @ResponseStatus(HttpStatus.OK)
     public HoldStateResponse releaseSeats(
@@ -69,7 +69,7 @@ public class SeatHoldController {
             summary = "Получить текущие удержанные места пользователя на сеансе",
             description = "Используется клиентом JavaFX для восстановления корзины и таймера после перезагрузки экрана"
     )
-    @PreAuthorize("hasAnyRole('CLIENT', 'CASHIER')")
+    @PreAuthorize("hasRole('CLIENT') or hasAuthority('ORDER_SELL')")
     @GetMapping("/sessions/{sessionId}")
     @ResponseStatus(HttpStatus.OK)
     public HoldStateResponse getMyHolds(

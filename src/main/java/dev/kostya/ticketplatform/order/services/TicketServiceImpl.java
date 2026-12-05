@@ -5,7 +5,6 @@ import dev.kostya.ticketplatform.common.exception.BadRequestException;
 import dev.kostya.ticketplatform.common.exception.ConflictException;
 import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
 import dev.kostya.ticketplatform.common.security.AccessGuard;
-import dev.kostya.ticketplatform.common.security.UserPrincipal;
 import dev.kostya.ticketplatform.order.dto.request.TicketGenerateRequest;
 import dev.kostya.ticketplatform.order.dto.request.TicketPriceUpdateRequest;
 import dev.kostya.ticketplatform.order.dto.request.TicketStatusUpdateRequest;
@@ -45,11 +44,16 @@ public class TicketServiceImpl implements TicketService {
     @Transactional
     @Override
     public TicketGenerationResponse generateForSession(Long sessionId, TicketGenerateRequest request) {
+        SessionInfoDto session = sessionDataProvider.getRequiredSession(sessionId);
+        accessGuard.requireVenuePermission(
+                session.organizationId(),
+                session.venueId(),
+                Permission.TICKET_WRITE
+        );
+
         if (ticketRepository.existsByEventSessionId(sessionId)) {
             throw new ConflictException("Tickets have already been generated for session " + sessionId);
         }
-
-        SessionInfoDto session = sessionDataProvider.getRequiredSession( sessionId );
         if (!session.scheduled()) {
             throw new BadRequestException("Cannot generate tickets for a session that is not SCHEDULED");
         }
@@ -102,7 +106,9 @@ public class TicketServiceImpl implements TicketService {
     @Override
     public TicketDetailsResponse updatePrice(Long ticketId, TicketPriceUpdateRequest request) {
         Ticket ticket = ticketRepository.findById( ticketId )
-                        .orElseThrow( () -> new EntityNotFoundException( "Ticket", ticketId ) );
+                .orElseThrow( () -> new EntityNotFoundException( "Ticket", ticketId ) );
+
+        requireSessionTicketWrite(ticket.getEventSessionId());
 
         if (ticket.getTicketStatus() == TicketStatus.SOLD
                 || ticket.getTicketStatus() == TicketStatus.RESERVED) {
@@ -124,6 +130,8 @@ public class TicketServiceImpl implements TicketService {
 
         Ticket ticket = ticketRepository.findById( ticketId )
                 .orElseThrow( () -> new EntityNotFoundException( "Ticket", ticketId ) );
+
+        requireSessionTicketWrite(ticket.getEventSessionId());
 
         if (ticket.getTicketStatus() == TicketStatus.SOLD
                 || ticket.getTicketStatus() == TicketStatus.RESERVED) {
@@ -202,5 +210,16 @@ public class TicketServiceImpl implements TicketService {
                         : SeatMapItemStatus.HELD;
             }
         };
+    }
+
+    private void requireSessionTicketWrite(Long sessionId) {
+        OrderSessionSnapshot snapshot = sessionSnapshotRepository.findById(sessionId)
+                .orElseThrow(() -> new EntityNotFoundException("Tickets for session", sessionId));
+
+        accessGuard.requireVenuePermission(
+                snapshot.getOrganizationId(),
+                snapshot.getVenueId(),
+                Permission.TICKET_WRITE
+        );
     }
 }

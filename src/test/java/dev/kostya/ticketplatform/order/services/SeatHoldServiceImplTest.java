@@ -1,9 +1,15 @@
 package dev.kostya.ticketplatform.order.services;
 
+import dev.kostya.ticketplatform.common.enums.Permission;
 import dev.kostya.ticketplatform.common.enums.Role;
+import dev.kostya.ticketplatform.common.enums.ScopedRole;
 import dev.kostya.ticketplatform.common.exception.BadRequestException;
 import dev.kostya.ticketplatform.common.exception.ConflictException;
 import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
+import dev.kostya.ticketplatform.common.exception.ForbiddenException;
+import dev.kostya.ticketplatform.common.security.AccessGuard;
+import dev.kostya.ticketplatform.common.security.AccessScope;
+import dev.kostya.ticketplatform.common.security.UserPrincipal;
 import dev.kostya.ticketplatform.order.access.RoomAccessValidator;
 import dev.kostya.ticketplatform.order.config.HoldProperties;
 import dev.kostya.ticketplatform.order.dto.request.SeatHoldRequest;
@@ -15,6 +21,7 @@ import dev.kostya.ticketplatform.order.repositories.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -42,6 +49,8 @@ class SeatHoldServiceImplTest {
     private SessionSnapshotRepository sessionSnapshotRepository;
     @Mock
     private RoomAccessValidator roomAccessValidator;
+    @Mock
+    private AccessGuard accessGuard;
     @Spy
     private HoldProperties holdProperties = new HoldProperties();
 
@@ -50,6 +59,7 @@ class SeatHoldServiceImplTest {
 
     private OrderSessionSnapshot openSession;
     private Ticket ticket;
+    private UserPrincipal clientPrincipal = new UserPrincipal(5L, Role.ROLE_CLIENT);
 
     @BeforeEach
     void setUp() {
@@ -59,6 +69,8 @@ class SeatHoldServiceImplTest {
         openSession.setScheduled(true);
         openSession.setSalesStartAt(now.minus(1, ChronoUnit.HOURS));
         openSession.setSalesEndAt(now.plus(1, ChronoUnit.HOURS));
+        openSession.setOrganizationId(100L);
+        openSession.setVenueId(200L);
 
         ticket = new Ticket();
         ticket.setId(100L);
@@ -74,7 +86,7 @@ class SeatHoldServiceImplTest {
         when(seatHoldRepository.holdTickets(eq(10L), eq(5L), eq(Set.of(100L)), any(HoldProperties.Policy.class)))
                 .thenReturn(HoldOperationResult.ok(90L, List.of(100L)));
 
-        HoldStateResponse response = seatHoldService.holdSeats(10L, 5L, Role.ROLE_CLIENT, request);
+        HoldStateResponse response = seatHoldService.holdSeats(10L, clientPrincipal, request);
 
         verify(roomAccessValidator).validateAccess(10L, 5L, Role.ROLE_CLIENT);
         assertEquals(10L, response.sessionId());
@@ -91,7 +103,7 @@ class SeatHoldServiceImplTest {
                 .thenReturn(HoldOperationResult.conflict(100L));
 
         assertThrows(ConflictException.class,
-                () -> seatHoldService.holdSeats(10L, 5L, Role.ROLE_CLIENT, request));
+                () -> seatHoldService.holdSeats(10L, clientPrincipal, request));
     }
 
     @Test
@@ -103,7 +115,7 @@ class SeatHoldServiceImplTest {
                 .thenReturn(HoldOperationResult.limitExceeded(6));
 
         assertThrows(BadRequestException.class,
-                () -> seatHoldService.holdSeats(10L, 5L, Role.ROLE_CLIENT, request));
+                () -> seatHoldService.holdSeats(10L, clientPrincipal, request));
     }
 
     @Test
@@ -113,7 +125,7 @@ class SeatHoldServiceImplTest {
         when(sessionSnapshotRepository.findById(10L)).thenReturn(Optional.of(openSession));
 
         assertThrows(BadRequestException.class,
-                () -> seatHoldService.holdSeats(10L, 5L, Role.ROLE_CLIENT, request));
+                () -> seatHoldService.holdSeats(10L, clientPrincipal, request));
     }
 
     @Test
@@ -123,7 +135,7 @@ class SeatHoldServiceImplTest {
         when(ticketRepository.findAllByIdIn(Set.of(100L, 101L))).thenReturn(List.of(ticket));
 
         assertThrows(EntityNotFoundException.class,
-                () -> seatHoldService.holdSeats(10L, 5L, Role.ROLE_CLIENT, request));
+                () -> seatHoldService.holdSeats(10L, clientPrincipal, request));
     }
 
     @Test
@@ -134,7 +146,7 @@ class SeatHoldServiceImplTest {
         when(ticketRepository.findAllByIdIn(Set.of(100L))).thenReturn(List.of(ticket));
 
         assertThrows(BadRequestException.class,
-                () -> seatHoldService.holdSeats(10L, 5L, Role.ROLE_CLIENT, request));
+                () -> seatHoldService.holdSeats(10L, clientPrincipal, request));
     }
 
     @Test
@@ -145,7 +157,7 @@ class SeatHoldServiceImplTest {
         when(ticketRepository.findAllByIdIn(Set.of(100L))).thenReturn(List.of(ticket));
 
         assertThrows(ConflictException.class,
-                () -> seatHoldService.holdSeats(10L, 5L, Role.ROLE_CLIENT, request));
+                () -> seatHoldService.holdSeats(10L, clientPrincipal, request));
     }
 
     @Test
@@ -159,5 +171,40 @@ class SeatHoldServiceImplTest {
         assertEquals(10L, response.sessionId());
         assertEquals(List.of(101L), response.heldTicketIds());
         assertEquals(45L, response.remainingTtlSeconds());
+    }
+
+    @Test
+    void holdSeats_cashierOnOwnVenue_checksVenuePermissionAndUsesCashierPolicy() {
+        UserPrincipal cashier = new UserPrincipal(
+                7L, Role.ROLE_STAFF, List.of(new AccessScope(100L, 200L, ScopedRole.CASHIER))
+        );
+        SeatHoldRequest request = new SeatHoldRequest(Set.of(100L));
+        when(sessionSnapshotRepository.findById(10L)).thenReturn(Optional.of(openSession));
+        when(ticketRepository.findAllByIdIn(Set.of(100L))).thenReturn(List.of(ticket));
+        when(seatHoldRepository.holdTickets(eq(10L), eq(7L), eq(Set.of(100L)), any()))
+                .thenReturn(HoldOperationResult.ok(300L, List.of(100L)));
+
+        HoldStateResponse response = seatHoldService.holdSeats(10L, cashier, request);
+
+        verify(accessGuard).requireVenuePermission(100L, 200L, Permission.ORDER_SELL);
+        ArgumentCaptor<HoldProperties.Policy> policyCaptor = ArgumentCaptor.forClass(HoldProperties.Policy.class);
+        verify(seatHoldRepository).holdTickets(eq(10L), eq(7L), eq(Set.of(100L)), policyCaptor.capture());
+        assertEquals(300L, policyCaptor.getValue().getTtlSeconds());
+        assertEquals(15, policyCaptor.getValue().getMaxSeats());
+        assertEquals(300L, response.remainingTtlSeconds());
+    }
+
+    @Test
+    void holdSeats_cashierFromAnotherVenue_throwsForbiddenBeforeReadingTickets() {
+        UserPrincipal foreignCashier = new UserPrincipal(
+                8L, Role.ROLE_STAFF, List.of(new AccessScope(100L, 999L, ScopedRole.CASHIER))
+        );
+        when(sessionSnapshotRepository.findById(10L)).thenReturn(Optional.of(openSession));
+        doThrow(new ForbiddenException("Missing permission"))
+                .when(accessGuard).requireVenuePermission(100L, 200L, Permission.ORDER_SELL);
+
+        assertThrows(ForbiddenException.class,
+                () -> seatHoldService.holdSeats(10L, foreignCashier, new SeatHoldRequest(Set.of(100L))));
+        verifyNoInteractions(ticketRepository, seatHoldRepository);
     }
 }

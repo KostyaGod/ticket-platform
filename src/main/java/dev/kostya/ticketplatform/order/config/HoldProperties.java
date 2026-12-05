@@ -1,6 +1,5 @@
 package dev.kostya.ticketplatform.order.config;
 
-import dev.kostya.ticketplatform.common.enums.Role;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -16,10 +15,6 @@ public class HoldProperties {
 
     public Policy resolvePolicy(boolean isCashier) {
         return isCashier ? cashier : client;
-    }
-
-    public Policy resolvePolicy(Role role) {
-        return role == Role.ROLE_CASHIER ? cashier : client;
     }
 
     @Getter

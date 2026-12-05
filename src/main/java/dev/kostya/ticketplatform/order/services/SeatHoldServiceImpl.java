@@ -1,9 +1,12 @@
 package dev.kostya.ticketplatform.order.services;
 
+import dev.kostya.ticketplatform.common.enums.Permission;
 import dev.kostya.ticketplatform.common.enums.Role;
 import dev.kostya.ticketplatform.common.exception.BadRequestException;
 import dev.kostya.ticketplatform.common.exception.ConflictException;
 import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
+import dev.kostya.ticketplatform.common.security.AccessGuard;
+import dev.kostya.ticketplatform.common.security.UserPrincipal;
 import dev.kostya.ticketplatform.order.access.RoomAccessValidator;
 import dev.kostya.ticketplatform.order.config.HoldProperties;
 import dev.kostya.ticketplatform.order.dto.request.SeatHoldRequest;
@@ -28,21 +31,31 @@ public class SeatHoldServiceImpl implements SeatHoldService {
     private final SessionSnapshotRepository sessionSnapshotRepository;
     private final RoomAccessValidator roomAccessValidator;
     private final HoldProperties holdProperties;
+    private final AccessGuard accessGuard;
 
     @Override
     @Transactional(readOnly = true)
     public HoldStateResponse holdSeats(
             Long sessionId,
-            Long userId,
-            Role role,
+            UserPrincipal principal,
             SeatHoldRequest request
     ) {
+        Long userId = principal.getId();
         Set<Long> ticketIds = request.ticketIds();
 
-        roomAccessValidator.validateAccess( sessionId,userId, role );
+        roomAccessValidator.validateAccess( sessionId, userId, principal.getRole() );
 
         OrderSessionSnapshot session = sessionSnapshotRepository.findById( sessionId )
                 .orElseThrow( () -> new EntityNotFoundException( "Tickets for session", sessionId ) );
+
+        boolean isCashier = principal.getRole() != Role.ROLE_CLIENT;
+        if (isCashier) {
+            accessGuard.requireVenuePermission(
+                    session.getOrganizationId(),
+                    session.getVenueId(),
+                    Permission.ORDER_SELL
+            );
+        }
 
         if (!session.isSalesOpen(Instant.now())) {
             throw new BadRequestException("Sales are not open for session " + sessionId);
@@ -71,7 +84,7 @@ public class SeatHoldServiceImpl implements SeatHoldService {
                 sessionId,
                 userId,
                 ticketIds,
-                holdProperties.resolvePolicy( role )
+                holdProperties.resolvePolicy( isCashier )
         );
 
         return switch (result.status()) {

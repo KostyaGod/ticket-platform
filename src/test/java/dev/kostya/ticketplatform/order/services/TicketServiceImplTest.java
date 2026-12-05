@@ -101,10 +101,21 @@ class TicketServiceImplTest {
 
     @Test
     void generateForSession_alreadyGenerated_throwsConflictException() {
+        SessionInfoDto sessionInfo = new SessionInfoDto(
+                10L, 1L, 2L, 3L, "Concert", "Arena", "Main Hall",
+                false, Instant.now(), Instant.now().plusSeconds(3600), Instant.now().plusSeconds(7200)
+        );
         when(ticketRepository.existsByEventSessionId(10L)).thenReturn(true);
+        when(sessionDataProvider.getRequiredSession(10L)).thenReturn(sessionInfo);
 
         assertThrows(ConflictException.class,
-                () -> ticketService.generateForSession(10L, new TicketGenerateRequest(new BigDecimal("100.00"), Map.of())));
+                () -> ticketService.generateForSession(
+                        10L,
+                        new TicketGenerateRequest(
+                                new BigDecimal("100.00"),
+                                Map.of()
+                        )
+                ));
     }
 
     @Test
@@ -139,8 +150,14 @@ class TicketServiceImplTest {
         Ticket ticket = new Ticket();
         ticket.setId(1L);
         ticket.setTicketStatus(TicketStatus.SOLD);
+        ticket.setEventSessionId(10L);
+
+        OrderSessionSnapshot snapshot = new OrderSessionSnapshot();
+        snapshot.setOrganizationId(1L);
+        snapshot.setVenueId(2L);
 
         when(ticketRepository.findById(1L)).thenReturn(Optional.of(ticket));
+        when(sessionSnapshotRepository.findById(10L)).thenReturn(Optional.of(snapshot));
 
         assertThrows(ConflictException.class,
                 () -> ticketService.updatePrice(1L, new TicketPriceUpdateRequest(new BigDecimal("2000.00"))));
@@ -159,12 +176,17 @@ class TicketServiceImplTest {
         Ticket ticket = new Ticket();
         ticket.setId(1L);
         ticket.setTicketStatus(TicketStatus.AVAILABLE);
+        ticket.setEventSessionId(10L);
         TicketStatusUpdateRequest request = new TicketStatusUpdateRequest(TicketStatus.BLOCKED);
         TicketDetailsResponse expected = new TicketDetailsResponse(
                 1L, 10L, 100L, 1, 1, "STANDARD", new BigDecimal("500.00"), TicketStatus.BLOCKED, null
         );
+        OrderSessionSnapshot snapshot = new OrderSessionSnapshot();
+        snapshot.setOrganizationId(1L);
+        snapshot.setVenueId(2L);
 
         when(ticketRepository.findById(1L)).thenReturn(Optional.of(ticket));
+        when(sessionSnapshotRepository.findById(10L)).thenReturn(Optional.of(snapshot));
         when(ticketMapper.toResponse(ticket)).thenReturn(expected);
 
         assertSame(expected, ticketService.updateStatus(1L, request));
@@ -270,5 +292,20 @@ class TicketServiceImplTest {
 
         assertThrows(ForbiddenException.class, () -> ticketService.getAdminSeatMap(10L));
         verifyNoInteractions(ticketRepository, seatHoldRepository);
+    }
+
+    @Test
+    void generateForSession_forbiddenForVenue_throwsForbiddenException() {
+        SessionInfoDto sessionInfo = new SessionInfoDto(
+                10L, 1L, 2L, 3L, "Concert", "Arena", "Main Hall",
+                true, Instant.now(), Instant.now().plusSeconds(3600), Instant.now().plusSeconds(7200)
+        );
+        when(sessionDataProvider.getRequiredSession(10L)).thenReturn(sessionInfo);
+        doThrow(new ForbiddenException("Missing permission"))
+                .when(accessGuard).requireVenuePermission(1L, 2L, Permission.TICKET_WRITE);
+
+        assertThrows(ForbiddenException.class,
+                () -> ticketService.generateForSession(10L, new TicketGenerateRequest(new BigDecimal("100.00"), Map.of())));
+        verifyNoInteractions(ticketRepository, hallSeatProvider, sessionSnapshotRepository);
     }
 }
