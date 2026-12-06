@@ -53,11 +53,17 @@ public class StaffAccessService {
         }
     }
 
-    @Deprecated
+    /**
+     * @deprecated
+     */
+     @Deprecated
     public void invalidateAfterCommit(Long userId) {
         runAfterCommit(() -> accessCache.evict( userId ));
     }
 
+    /**
+     * @deprecated
+     */
     @Deprecated
     public void invalidateAllAfterCommit(Collection<Long> userIds) {
         if (userIds == null || userIds.isEmpty()) {
@@ -68,6 +74,7 @@ public class StaffAccessService {
     }
 
     /**
+     * @deprecated
      * Откладывает очистку Redis до момента, пока изменения точно не зафиксированы в PostgreSQL
      */
     @Deprecated

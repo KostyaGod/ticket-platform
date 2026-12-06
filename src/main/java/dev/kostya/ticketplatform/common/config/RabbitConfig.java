@@ -59,12 +59,18 @@ public class RabbitConfig {
 
     @Bean
     public MessageConverter rabbitMessageConverter(JsonMapper jsonMapper) {
-        return new JacksonJsonMessageConverter(jsonMapper);
+        return new JacksonJsonMessageConverter(
+                jsonMapper,
+                "dev.kostya.ticketplatform.common.events.infrastructure",
+                "dev.kostya.ticketplatform.common.events.session",
+                "dev.kostya.ticketplatform.common.events.payment",
+                "dev.kostya.ticketplatform.common.events.order"
+        );
     }
 
     @Bean
     public TopicExchange eventsExchange() {
-        return ExchangeBuilder.directExchange(DLX_EXCHANGE)
+        return ExchangeBuilder.topicExchange(EVENTS_EXCHANGE)
                 .durable(true)
                 .build();
     }

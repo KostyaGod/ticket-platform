@@ -21,7 +21,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Component
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "app.messaging.transport", havingValue = "spring", matchIfMissing = true)
-public class PaymentRequestListener {
+public class SpringPaymentRequestListener {
     private final PaymentService paymentService;
     private final PaymentResultEventPublisher resultEventPublisher;
 
