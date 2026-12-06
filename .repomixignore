@@ -9,6 +9,7 @@ target/
 *.iml
 HELP.md
 README.md
+AGENTS.md
 контексты/
 mvnw
 mvnw.cmd

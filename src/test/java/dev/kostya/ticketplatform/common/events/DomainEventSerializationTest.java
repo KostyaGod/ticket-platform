@@ -1,7 +1,5 @@
 package dev.kostya.ticketplatform.common.events;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
 import dev.kostya.ticketplatform.common.enums.EventSessionStatus;
 import dev.kostya.ticketplatform.common.enums.PaymentMethod;
 import dev.kostya.ticketplatform.common.events.infrastructure.*;
@@ -13,6 +11,8 @@ import dev.kostya.ticketplatform.common.events.payment.RefundRequestedEvent;
 import dev.kostya.ticketplatform.common.events.session.EventSessionUpdatedEvent;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -23,21 +23,22 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class DomainEventSerializationTest {
-    private static ObjectMapper OBJECT_MAPPER  = new ObjectMapper()
-            .findAndRegisterModules()
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+
+    private static final JsonMapper JSON_MAPPER = JsonMapper.builder()
+            .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build();
 
     @ParameterizedTest(name = "[{index}] {0}")
     @MethodSource("domainEventsProvider")
     void shouldSerializeAndDeserializeDomainEvent(DomainEvent originalEvent) throws Exception {
-        String json = OBJECT_MAPPER.writeValueAsString(originalEvent);
+        String json = JSON_MAPPER.writeValueAsString(originalEvent);
 
         assertThat(json)
                 .isNotBlank()
                 .contains(originalEvent.eventId().toString())
                 .doesNotContain("openableForSales");
 
-        DomainEvent deserialized = OBJECT_MAPPER.readValue(json, originalEvent.getClass());
+        DomainEvent deserialized = JSON_MAPPER.readValue(json, originalEvent.getClass());
 
         assertThat(deserialized)
                 .isNotNull()
