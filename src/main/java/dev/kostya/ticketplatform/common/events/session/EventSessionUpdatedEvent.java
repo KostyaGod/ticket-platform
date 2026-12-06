@@ -1,5 +1,6 @@
 package dev.kostya.ticketplatform.common.events.session;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import dev.kostya.ticketplatform.common.enums.EventSessionStatus;
 import dev.kostya.ticketplatform.common.events.DomainEvent;
 
@@ -21,6 +22,8 @@ public record EventSessionUpdatedEvent(
         Instant startAt,
         Instant occurredAt
 ) implements DomainEvent {
+
+    @JsonIgnore
     public boolean isOpenableForSales() {
         return !deleted
                 && sessionStatus == EventSessionStatus.SCHEDULED;
