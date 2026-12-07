@@ -111,8 +111,8 @@ public class QueueTokenFilter extends OncePerRequestFilter {
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.getWriter().write("""
                 {
-                    "status": 400,
-                    "error": Forbidden,
+                    "status": 403,
+                    "error": "Forbidden",
                     "message": "Valid X-Queue-Token header is required for this session"
                 }
                 """);
