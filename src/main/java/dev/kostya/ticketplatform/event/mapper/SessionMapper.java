@@ -5,9 +5,7 @@ import dev.kostya.ticketplatform.event.dto.request.SessionCreateRequest;
 import dev.kostya.ticketplatform.event.dto.request.SessionUpdateRequest;
 import dev.kostya.ticketplatform.event.dto.response.SessionDetailsResponse;
 import dev.kostya.ticketplatform.event.dto.response.SessionShortResponse;
-import dev.kostya.ticketplatform.event.entity.Event;
 import dev.kostya.ticketplatform.event.entity.EventSession;
-import dev.kostya.ticketplatform.infrastructure.entity.Hall;
 import org.mapstruct.*;
 
 @Mapper(config = CentralMapperConfig.class)

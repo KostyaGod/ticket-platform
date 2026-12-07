@@ -1,4 +1,4 @@
-package dev.kostya.ticketplatform.event.events;
+package dev.kostya.ticketplatform.order.events;
 
 import dev.kostya.ticketplatform.common.config.RabbitConfig;
 import dev.kostya.ticketplatform.common.events.session.EventSessionUpdatedEvent;
