@@ -21,6 +21,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+@Deprecated
 @Component
 @RequiredArgsConstructor
 public class QueueTokenFilter extends OncePerRequestFilter {
@@ -97,7 +98,6 @@ public class QueueTokenFilter extends OncePerRequestFilter {
         if (!matcher.matches()) {
             return Optional.empty();
         }
-
         try {
             return Optional.of(Long.valueOf(matcher.group(1)));
         } catch (NumberFormatException e) {

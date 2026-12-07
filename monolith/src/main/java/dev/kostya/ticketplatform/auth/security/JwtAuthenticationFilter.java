@@ -40,6 +40,7 @@ import java.util.List;
  *   <li>Помещает объект аутентификации в {@link SecurityContextHolder} для дальнейших проверок прав доступа Spring Security.</li>
  * </ol>
  */
+@Deprecated
 @Slf4j
 @Component
 @RequiredArgsConstructor

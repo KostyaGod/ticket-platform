@@ -11,13 +11,9 @@ public record StaffAccessSnapshot(
         boolean active,
         List<AccessScope> scopes
 ) {
-    // Нужна ли роль?
     public static StaffAccessSnapshot inactive(Long userId, Role role) {
         return new StaffAccessSnapshot(
                 userId, role, false, List.of()
         );
-//        return new StaffAccessSnapshot(
-//                userId, null, false, List.of()
-//        );
     }
 }
