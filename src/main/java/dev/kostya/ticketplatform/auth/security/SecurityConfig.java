@@ -27,6 +27,7 @@ public class SecurityConfig {
             "/swagger-ui/**",
             "/v3/api-docs*/**",
             "/auth/**",
+            "/ws",
             "/events/catalog",
             "/events/list",
             "/events/{id:[0-9]+}",
