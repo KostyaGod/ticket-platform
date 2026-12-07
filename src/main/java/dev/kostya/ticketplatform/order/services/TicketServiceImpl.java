@@ -21,6 +21,7 @@ import dev.kostya.ticketplatform.order.mapper.TicketMapper;
 import dev.kostya.ticketplatform.order.repositories.SessionSnapshotRepository;
 import dev.kostya.ticketplatform.order.repositories.SeatHoldRepository;
 import dev.kostya.ticketplatform.order.repositories.TicketRepository;
+import dev.kostya.ticketplatform.order.websocket.SeatMapBroadcaster;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +36,7 @@ import java.util.Map;
 public class TicketServiceImpl implements TicketService {
     private final TicketRepository ticketRepository;
     private final SeatHoldRepository seatHoldRepository;
+    private final SeatMapBroadcaster seatMapBroadcaster;
     private final SessionSnapshotRepository sessionSnapshotRepository;
     private final HallSeatProvider hallSeatProvider;
     private final SessionDataProvider sessionDataProvider;
@@ -139,6 +141,16 @@ public class TicketServiceImpl implements TicketService {
         }
 
         ticketMapper.updateEntityFromDto( request, ticket );
+
+        SeatMapItemStatus mapStatus = status == TicketStatus.BLOCKED
+                ? SeatMapItemStatus.BLOCKED
+                : SeatMapItemStatus.AVAILABLE;
+        seatMapBroadcaster.broadcastSingle(
+                ticket.getEventSessionId(),
+                ticket.getId(),
+                mapStatus,
+                null
+        );
         return ticketMapper.toResponse( ticket );
     }
 

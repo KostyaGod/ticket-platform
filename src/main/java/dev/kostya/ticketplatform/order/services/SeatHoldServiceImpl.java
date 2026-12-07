@@ -12,14 +12,17 @@ import dev.kostya.ticketplatform.order.dto.request.SeatHoldRequest;
 import dev.kostya.ticketplatform.order.dto.response.HoldStateResponse;
 import dev.kostya.ticketplatform.order.entity.OrderSessionSnapshot;
 import dev.kostya.ticketplatform.order.entity.Ticket;
+import dev.kostya.ticketplatform.order.enums.SeatMapItemStatus;
 import dev.kostya.ticketplatform.order.enums.TicketStatus;
 import dev.kostya.ticketplatform.order.repositories.*;
+import dev.kostya.ticketplatform.order.websocket.SeatMapBroadcaster;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Service
@@ -30,6 +33,7 @@ public class SeatHoldServiceImpl implements SeatHoldService {
     private final SessionSnapshotRepository sessionSnapshotRepository;
     private final HoldProperties holdProperties;
     private final AccessGuard accessGuard;
+    private final SeatMapBroadcaster seatMapBroadcaster;
 
     @Override
     @Transactional(readOnly = true)
@@ -85,11 +89,19 @@ public class SeatHoldServiceImpl implements SeatHoldService {
         );
 
         return switch (result.status()) {
-            case OK -> new HoldStateResponse(
+            case OK -> {
+                seatMapBroadcaster.broadcastStatus(
+                        sessionId,
+                        ticketIds,
+                        SeatMapItemStatus.HELD,
+                        userId
+                );
+                yield new HoldStateResponse(
                     sessionId,
                     result.heldTicketIds(),
                     result.remainingTtlSeconds()
             );
+            }
             case CONFLICT -> throw new ConflictException(
                     "Ticket " + result.conflictTicketId() + " is already held by another user"
             );
@@ -101,11 +113,33 @@ public class SeatHoldServiceImpl implements SeatHoldService {
 
     @Override
     public HoldStateResponse releaseSeats(Long sessionId, Long userId, SeatHoldRequest request) {
+        Map<Long, Long> ownersBeforeRelease = seatHoldRepository.findHoldOwners(
+                sessionId,
+                request.ticketIds()
+        );
+
+        List<Long> ownedTicketsIds = request.ticketIds().stream()
+                .filter(id -> userId.equals(ownersBeforeRelease.get(id)))
+                .toList();
+
         UserHoldState updatedState = seatHoldRepository.releaseTickets(
                 sessionId,
                 userId,
                 request.ticketIds()
         );
+
+        if (!ownedTicketsIds.isEmpty()) {
+            List<Long> availableReleasedIds = ticketRepository.findAllByIdIn(ownedTicketsIds).stream()
+                    .filter(t -> t.getTicketStatus() == TicketStatus.AVAILABLE)
+                    .map(Ticket::getId)
+                    .toList();
+            seatMapBroadcaster.broadcastStatus(
+                    sessionId,
+                    availableReleasedIds,
+                    SeatMapItemStatus.AVAILABLE,
+                    null
+            );
+        }
 
         return HoldStateResponse.from( sessionId, updatedState );
     }

@@ -17,6 +17,7 @@ import dev.kostya.ticketplatform.order.entity.OrderSessionSnapshot;
 import dev.kostya.ticketplatform.order.entity.Ticket;
 import dev.kostya.ticketplatform.order.enums.TicketStatus;
 import dev.kostya.ticketplatform.order.repositories.*;
+import dev.kostya.ticketplatform.order.websocket.SeatMapBroadcaster;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -48,6 +49,8 @@ class SeatHoldServiceImplTest {
     private SessionSnapshotRepository sessionSnapshotRepository;
     @Mock
     private AccessGuard accessGuard;
+    @Mock
+    private SeatMapBroadcaster seatMapBroadcaster;
     @Spy
     private HoldProperties holdProperties = new HoldProperties();
 

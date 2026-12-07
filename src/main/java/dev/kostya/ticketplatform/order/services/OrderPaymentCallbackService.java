@@ -6,20 +6,21 @@ import dev.kostya.ticketplatform.order.entity.Order;
 import dev.kostya.ticketplatform.order.entity.OrderItem;
 import dev.kostya.ticketplatform.order.enums.OrderItemStatus;
 import dev.kostya.ticketplatform.order.enums.OrderStatus;
+import dev.kostya.ticketplatform.order.enums.SeatMapItemStatus;
 import dev.kostya.ticketplatform.order.enums.TicketStatus;
 import dev.kostya.ticketplatform.order.events.OrderLifecycleEventPublisher;
 import dev.kostya.ticketplatform.order.events.OrderPaymentEventPublisher;
 import dev.kostya.ticketplatform.order.repositories.OrderRepository;
+import dev.kostya.ticketplatform.order.repositories.SeatHoldRepository;
+import dev.kostya.ticketplatform.order.websocket.SeatMapBroadcaster;
+import dev.kostya.ticketplatform.order.websocket.dto.SeatMapUpdateMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 
 @Slf4j
 @Service
@@ -27,6 +28,8 @@ import java.util.Set;
 public class OrderPaymentCallbackService {
     private static final int MAX_FAILURE_REASON_LENGTH = 255;
 
+    private final SeatHoldRepository seatHoldRepository;
+    private final SeatMapBroadcaster seatMapBroadcaster;
     private final OrderRepository orderRepository;
     private final OrderPaymentEventPublisher paymentEventPublisher;
     private final OrderLifecycleEventPublisher lifecycleEventPublisher;
@@ -52,11 +55,8 @@ public class OrderPaymentCallbackService {
             return Optional.empty();
         }
 
-        if (order.getOrderStatus() == OrderStatus.PAID) {
-
-        }
-
-        if (order.getOrderStatus() == OrderStatus.PARTIALLY_REFUNDED
+        if (order.getOrderStatus() == OrderStatus.PAID
+                || order.getOrderStatus() == OrderStatus.PARTIALLY_REFUNDED
                 || order.getOrderStatus() == OrderStatus.REFUNDED) {
             log.info("Ignoring duplicate payment succeeded for order {} already in status {}",
                     orderId, order.getOrderStatus());
@@ -112,6 +112,13 @@ public class OrderPaymentCallbackService {
                 )
         );
 
+        seatMapBroadcaster.broadcastStatus(
+                sessionId,
+                ticketIds,
+                SeatMapItemStatus.SOLD,
+                null
+        );
+
         return Optional.of( new HoldReleaseDate( sessionId, holdOwnerId, ticketIds ) );
     }
 
@@ -162,6 +169,17 @@ public class OrderPaymentCallbackService {
             item.getTicket().setTicketStatus( TicketStatus.AVAILABLE );
             newlyRefunded = newlyRefunded.add( item.getPrice() );
         }
+
+        Long sessionId = pendingItems.getFirst().getEventSessionId();
+        List<Long> refundedTicketIds = pendingItems.stream()
+                .map(i -> i.getTicket().getId())
+                .toList();
+        seatMapBroadcaster.broadcastStatus(
+                sessionId,
+                refundedTicketIds,
+                SeatMapItemStatus.AVAILABLE,
+                null
+        );
 
         BigDecimal totalRefunded = order.getRefundedAmount().add( newlyRefunded );
         order.setRefundedAmount( totalRefunded );
@@ -214,11 +232,26 @@ public class OrderPaymentCallbackService {
         order.setOrderStatus( targetStatus );
         order.setFailureReason( truncate( failureReason ) );
 
+        List<Long> releasedTicketIds = new ArrayList<>();
         for (OrderItem item : order.getItems()) {
             item.setItemStatus( OrderItemStatus.CANCELLED );
             if (item.getTicket().getTicketStatus() == TicketStatus.RESERVED) {
                 item.getTicket().setTicketStatus( TicketStatus.AVAILABLE );
+                releasedTicketIds.add( item.getTicket().getId() );
             }
+        }
+        if (!releasedTicketIds.isEmpty()) {
+            Long sessionId = order.getItems().getFirst().getEventSessionId();
+            Map<Long, Long> activeHoldOwners = seatHoldRepository.findHoldOwners(sessionId, releasedTicketIds);
+            List<SeatMapUpdateMessage.SeatStatusChange> changes = releasedTicketIds.stream()
+                    .map(ticketId -> {
+                        Long holdOwnerId = activeHoldOwners.get( ticketId );
+                        return holdOwnerId != null
+                                ? new SeatMapUpdateMessage.SeatStatusChange(ticketId, SeatMapItemStatus.HELD, holdOwnerId)
+                                : new SeatMapUpdateMessage.SeatStatusChange(ticketId, SeatMapItemStatus.AVAILABLE, null);
+                    })
+                    .toList();
+            seatMapBroadcaster.broadcastChanges(sessionId, changes);
         }
     }
 

@@ -11,6 +11,8 @@ import dev.kostya.ticketplatform.order.enums.TicketStatus;
 import dev.kostya.ticketplatform.order.events.OrderLifecycleEventPublisher;
 import dev.kostya.ticketplatform.order.events.OrderPaymentEventPublisher;
 import dev.kostya.ticketplatform.order.repositories.OrderRepository;
+import dev.kostya.ticketplatform.order.repositories.SeatHoldRepository;
+import dev.kostya.ticketplatform.order.websocket.SeatMapBroadcaster;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -32,6 +34,10 @@ class OrderPaymentCallbackServiceTest {
     private OrderRepository orderRepository;
     @Mock
     private OrderPaymentEventPublisher eventPublisher;
+    @Mock
+    private SeatMapBroadcaster seatMapBroadcaster;
+    @Mock
+    private SeatHoldRepository seatHoldRepository;
 
     @InjectMocks
     private OrderPaymentCallbackService callbackService;

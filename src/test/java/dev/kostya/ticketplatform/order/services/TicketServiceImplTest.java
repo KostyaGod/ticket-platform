@@ -26,6 +26,7 @@ import dev.kostya.ticketplatform.order.repositories.SeatHoldRepository;
 import dev.kostya.ticketplatform.order.repositories.SessionSnapshotRepository;
 import dev.kostya.ticketplatform.order.repositories.TicketRepository;
 import dev.kostya.ticketplatform.order.repositories.UserHoldState;
+import dev.kostya.ticketplatform.order.websocket.SeatMapBroadcaster;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -60,6 +61,8 @@ class TicketServiceImplTest {
     private TicketMapper ticketMapper;
     @Mock
     private AccessGuard accessGuard;
+    @Mock
+    private SeatMapBroadcaster seatMapBroadcaster;
 
     @InjectMocks
     private TicketServiceImpl ticketService;
