@@ -3,6 +3,7 @@ package dev.kostya.ticketplatform.common.config;
 import org.springframework.amqp.core.*;
 import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -10,6 +11,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Configuration
 @ConditionalOnProperty(name = "app.messaging.transport", havingValue = "rabbit")
+@ConditionalOnClass(name = "org.springframework.amqp.rabbit.core.RabbitTemplate")
 public class RabbitConfig {
 
     // Обменники ( основной TopicExchange и Dead Letter Exchange )

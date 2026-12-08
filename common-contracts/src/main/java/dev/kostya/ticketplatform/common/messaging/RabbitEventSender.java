@@ -5,6 +5,7 @@ import dev.kostya.ticketplatform.common.events.DomainEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -14,6 +15,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Component
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "app.messaging.transport", havingValue = "rabbit")
+@ConditionalOnClass(name = "org.springframework.amqp.rabbit.core.RabbitTemplate")
 public class RabbitEventSender {
     private final RabbitTemplate rabbitTemplate;
 

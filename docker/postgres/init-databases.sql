@@ -1,0 +1,5 @@
+CREATE DATABASE auth_db;
+CREATE DATABASE infrastructure_db;
+CREATE DATABASE event_db;
+CREATE DATABASE order_db;
+CREATE DATABASE payment_db;
