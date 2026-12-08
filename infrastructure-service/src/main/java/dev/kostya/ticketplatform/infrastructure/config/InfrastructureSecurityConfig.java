@@ -46,11 +46,10 @@ public class InfrastructureSecurityConfig {
 
     @Bean
     public FilterRegistrationBean<GatewayTrustAuthFilter> gatewayTrustAuthFilterRegistration(
-            GatewayTrustAuthFilter gatewayTrustAuthFilter
+            GatewayTrustAuthFilter filter
     ) {
-        FilterRegistrationBean<GatewayTrustAuthFilter> reg = new FilterRegistrationBean<>();
+        FilterRegistrationBean<GatewayTrustAuthFilter> reg = new FilterRegistrationBean<>(filter);
         reg.setEnabled(false);
         return reg;
-
     }
 }

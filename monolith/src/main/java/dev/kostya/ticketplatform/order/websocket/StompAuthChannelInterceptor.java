@@ -24,12 +24,9 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class StompAuthChannelInterceptor implements ChannelInterceptor {
 
-    private static final String AUTHORIZATION_HEADER = "Authorization";
-    private static final String BEARER_PREFIX = "Bearer ";
     private static final String QUEUE_TOKEN_HEADER = "X-Queue-Token";
     private static final Pattern SEAT_MAP_TOPIC_PATTERN = Pattern.compile("^/topic/sessions/(\\d+)/seats$");
 
-    private final WsTokenAuthenticator tokenAuthenticator;
     private final WsQueueTokenVerifier queueTokenVerifier;
     private final SessionSnapshotRepository sessionSnapshotRepository;
 
@@ -48,14 +45,6 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
     }
 
     private void handleConnect(StompHeaderAccessor accessor) {
-        String authHeader = accessor.getFirstNativeHeader(AUTHORIZATION_HEADER);
-        if (authHeader != null && authHeader.startsWith(BEARER_PREFIX)) {
-            String token = authHeader.substring(BEARER_PREFIX.length()).trim();
-            Authentication authentication = tokenAuthenticator.authenticate(token)
-                    .orElseThrow(() -> new AccessDeniedException("Invalid or expired JWT token"));
-            accessor.setUser(authentication);
-            return;
-        }
         if (extractUserPrincipal(accessor.getUser()) == null) {
             throw new AccessDeniedException("Authentication required for WebSocket connection");
         }

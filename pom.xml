@@ -21,6 +21,8 @@
         <module>gateway-service</module>
         <module>infrastructure-service</module>
         <module>payment-service</module>
+        <module>auth-service</module>
+        <module>event-service</module>
     </modules>
 
     <properties>
