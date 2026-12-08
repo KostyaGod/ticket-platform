@@ -186,6 +186,9 @@ public class JwtAuthGatewayFilter implements GlobalFilter, Ordered {
         }
         return path.equals("/events/catalog")
                 || path.equals("/events/list")
+                || path.equals("/cities/list")
+                || path.equals("/swagger-ui.html")
+                || path.startsWith("/webjars/")
                 || PUBLIC_EVENT_BY_ID.matcher(path).matches()
                 || PUBLIC_SESSIONS_BY_EVENT.matcher(path).matches()
                 || path.startsWith("/event/sessions/available-days/")

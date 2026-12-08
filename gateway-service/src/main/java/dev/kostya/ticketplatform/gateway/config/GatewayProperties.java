@@ -8,19 +8,19 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @Setter
 @ConfigurationProperties(prefix = "gateway")
 public class GatewayProperties {
-    private Service service = new Service();
+    private Services services = new Services();
     private Security security = new Security();
     private WaitingRoom waitingRoom = new WaitingRoom();
 
     @Getter
     @Setter
-    public static class Service {
+    public static class Services {
         private String authUri = "http://localhost:8081";
-        private String infrastructureUri = "http://localhost:8081";
-        private String eventUri = "http://localhost:8081";
-        private String orderUri = "http://localhost:8081";
-        private String orderWsUri = "ws://localhost:8081";
-        private String waitingroomUri = "http://localhost:8081";
+        private String infrastructureUri = "http://localhost:8082";
+        private String eventUri = "http://localhost:8083";
+        private String orderUri = "http://localhost:8084";
+        private String orderWsUri = "ws://localhost:8084";
+        private String waitingroomUri = "http://localhost:8086";
     }
 
     @Getter

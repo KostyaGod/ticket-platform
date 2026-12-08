@@ -13,7 +13,7 @@ public class GatewayRoutesConfig {
 
     @Bean
     public RouteLocator gatewayRoutes(RouteLocatorBuilder builder) {
-        GatewayProperties.Service s = properties.getService();
+        GatewayProperties.Services s = properties.getServices();
         return builder.routes()
                 .route("auth-service", r -> r
                         .path("/auth/**", "/users/**", "/sessions/**", "/organizations/**")
@@ -32,6 +32,21 @@ public class GatewayRoutesConfig {
                         .uri(s.getOrderUri()))
                 .route("waitingroom-service", r -> r
                         .path("/waiting-room/**")
+                        .uri(s.getWaitingroomUri()))
+                .route("auth-docs", r -> r.path("/v3/api-docs/auth")
+                        .filters(f -> f.setPath("/v3/api-docs"))
+                        .uri(s.getAuthUri()))
+                .route("infrastructure-docs", r -> r.path("/v3/api-docs/infrastructure")
+                        .filters(f -> f.setPath("/v3/api-docs"))
+                        .uri(s.getInfrastructureUri()))
+                .route("event-docs", r -> r.path("/v3/api-docs/event")
+                        .filters(f -> f.setPath("/v3/api-docs"))
+                        .uri(s.getEventUri()))
+                .route("order-docs", r -> r.path("/v3/api-docs/order")
+                        .filters(f -> f.setPath("/v3/api-docs"))
+                        .uri(s.getOrderUri()))
+                .route("waitingroom-docs", r -> r.path("/v3/api-docs/waitingroom")
+                        .filters(f -> f.setPath("/v3/api-docs"))
                         .uri(s.getWaitingroomUri()))
                 .build();
     }

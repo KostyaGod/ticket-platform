@@ -54,7 +54,7 @@ public class GatewayTrustAuthFilter extends OncePerRequestFilter {
 
         String userIdHeader = request.getHeader(GatewayHeaders.USER_ID);
         String roleHeader = request.getHeader(GatewayHeaders.USER_ROLE);
-        if (userIdHeader != null || roleHeader != null) {
+        if (userIdHeader != null && roleHeader != null) {
             authenticateFromUserHeaders(userIdHeader, roleHeader, request);
         } else if (request.getServletPath().startsWith(INTERNAL_PATH_PREFIX)) {
             authenticateInternalService();

@@ -32,7 +32,7 @@ public class InfrastructureSecurityConfig {
                 .cors(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(STATELESS))
                 .authorizeHttpRequests(req -> req
-                        .requestMatchers("/swagger-ui/**", "/v3/api-docs*/**",
+                        .requestMatchers("/cities/list", "/swagger-ui/**", "/v3/api-docs*/**",
                                 "/actuator/health", "/actuator/info", "/actuator/prometheus").permitAll()
                         .requestMatchers("/internal/**").hasRole("SERVER")
                         .anyRequest().authenticated()

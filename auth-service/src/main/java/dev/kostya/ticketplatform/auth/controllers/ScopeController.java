@@ -20,14 +20,12 @@ public class ScopeController {
 
     private final ScopeService scopeService;
 
-    // Просмотр всех выданных пропусков сотрудника
     @PreAuthorize("hasAuthority('USER_MANAGE')")
     @GetMapping
     public List<ScopeResponse> getUserScopes(@PathVariable Long userId) {
         return scopeService.getUserScopes(userId);
     }
 
-    // Выдача сотруднику нового пропуска (организация + опционально площадка + роль)
     @PreAuthorize("hasAuthority('USER_MANAGE')")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -38,7 +36,6 @@ public class ScopeController {
         return scopeService.assignScope(userId, request);
     }
 
-    // Отзыв пропуска сотрудника (с мгновенным сбросом прав в Redis)
     @PreAuthorize("hasAuthority('USER_MANAGE')")
     @DeleteMapping("/{scopeId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

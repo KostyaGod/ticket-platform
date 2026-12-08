@@ -1,0 +1,8 @@
+.git
+.idea
+.agent
+**/target
+*.iml
+/контексты
+repomix-output.xml
+*.log

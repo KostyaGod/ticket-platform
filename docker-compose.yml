@@ -1,3 +1,7 @@
+x-java-service: &java-service
+  restart: unless-stopped
+  mem_limit: 320m
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -12,6 +16,11 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./docker/postgres/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   redis:
     image: redis:alpine
@@ -22,6 +31,11 @@ services:
     volumes:
       - redis_data:/data
     command: redis-server --appendonly yes --notify-keyspace-events Ex
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   rabbitmq:
     image: rabbitmq:4-management-alpine
@@ -35,6 +49,164 @@ services:
       RABBITMQ_DEFAULT_PASS: guest
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  infrastructure-service:
+    <<: *java-service
+    build:
+      context: .
+      args:
+        SERVICE_NAME: infrastructure-service
+    container_name: ticket-infrastructure
+    ports:
+      - "8082:8082"
+    environment:
+      JAVA_OPTS: "-Xms64m -Xmx192m -XX:MaxMetaspaceSize=128m"
+      DB_HOST: postgres
+      DB_NAME: infrastructure_db
+      RABBITMQ_HOST: rabbitmq
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-dev-internal-secret-change-in-production}
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  payment-service:
+    <<: *java-service
+    build:
+      context: .
+      args:
+        SERVICE_NAME: payment-service
+    container_name: ticket-payment
+    ports:
+      - "8085:8085"
+    environment:
+      JAVA_OPTS: "-Xms64m -Xmx192m -XX:MaxMetaspaceSize=128m"
+      DB_HOST: postgres
+      DB_NAME: payment_db
+      RABBITMQ_HOST: rabbitmq
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-dev-internal-secret-change-in-production}
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  auth-service:
+    <<: *java-service
+    build:
+      context: .
+      args:
+        SERVICE_NAME: auth-service
+    container_name: ticket-auth
+    ports:
+      - "8081:8081"
+    environment:
+      JAVA_OPTS: "-Xms64m -Xmx192m -XX:MaxMetaspaceSize=128m"
+      DB_HOST: postgres
+      DB_NAME: auth_db
+      REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      INFRASTRUCTURE_SERVICE_URL: http://infrastructure-service:8082
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-dev-internal-secret-change-in-production}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  event-service:
+    <<: *java-service
+    build:
+      context: .
+      args:
+        SERVICE_NAME: event-service
+    container_name: ticket-event
+    ports:
+      - "8083:8083"
+    environment:
+      JAVA_OPTS: "-Xms64m -Xmx192m -XX:MaxMetaspaceSize=128m"
+      DB_HOST: postgres
+      DB_NAME: event_db
+      RABBITMQ_HOST: rabbitmq
+      INFRASTRUCTURE_SERVICE_URL: http://infrastructure-service:8082
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-dev-internal-secret-change-in-production}
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  order-service:
+    <<: *java-service
+    build:
+      context: .
+      args:
+        SERVICE_NAME: order-service
+    container_name: ticket-order
+    ports:
+      - "8084:8084"
+    environment:
+      JAVA_OPTS: "-Xms64m -Xmx192m -XX:MaxMetaspaceSize=128m"
+      DB_HOST: postgres
+      DB_NAME: order_db
+      REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      INFRASTRUCTURE_SERVICE_URL: http://infrastructure-service:8082
+      EVENT_SERVICE_URL: http://event-service:8083
+      PAYMENT_SERVICE_URL: http://payment-service:8085
+      WAITING_ROOM_ENABLED: ${WAITING_ROOM_ENABLED:-false}
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-dev-internal-secret-change-in-production}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  waitingroom-service:
+    <<: *java-service
+    build:
+      context: .
+      args:
+        SERVICE_NAME: waitingroom-service
+    container_name: ticket-waitingroom
+    ports:
+      - "8086:8086"
+    environment:
+      JAVA_OPTS: "-Xms64m -Xmx192m -XX:MaxMetaspaceSize=128m"
+      REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      ORDER_SERVICE_URL: http://order-service:8084
+      WAITING_ROOM_ENABLED: ${WAITING_ROOM_ENABLED:-false}
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-dev-internal-secret-change-in-production}
+    depends_on:
+      redis: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  gateway-service:
+    <<: *java-service
+    build:
+      context: .
+      args:
+        SERVICE_NAME: gateway-service
+    container_name: ticket-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      JAVA_OPTS: "-Xms64m -Xmx192m -XX:MaxMetaspaceSize=128m"
+      REDIS_HOST: redis
+      AUTH_SERVICE_URI: http://auth-service:8081
+      INFRASTRUCTURE_SERVICE_URI: http://infrastructure-service:8082
+      EVENT_SERVICE_URI: http://event-service:8083
+      ORDER_SERVICE_URI: http://order-service:8084
+      ORDER_WS_URI: ws://order-service:8084
+      WAITINGROOM_SERVICE_URI: http://waitingroom-service:8086
+      WAITING_ROOM_ENABLED: ${WAITING_ROOM_ENABLED:-false}
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-dev-internal-secret-change-in-production}
+    depends_on:
+      redis: { condition: service_healthy }
+      auth-service: { condition: service_started }
+      infrastructure-service: { condition: service_started }
+      event-service: { condition: service_started }
+      order-service: { condition: service_started }
+      waitingroom-service: { condition: service_started }
 
   prometheus:
     image: prom/prometheus:v3.2.1
@@ -44,8 +216,6 @@ services:
     restart: unless-stopped
     ports:
       - "9090:9090"
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     volumes:
       - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
