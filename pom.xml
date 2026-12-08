@@ -17,12 +17,13 @@
 
     <modules>
         <module>common-contracts</module>
-        <module>monolith</module>
         <module>gateway-service</module>
-        <module>infrastructure-service</module>
-        <module>payment-service</module>
         <module>auth-service</module>
+        <module>infrastructure-service</module>
         <module>event-service</module>
+        <module>order-service</module>
+        <module>payment-service</module>
+        <module>waitingroom-service</module>
     </modules>
 
     <properties>
