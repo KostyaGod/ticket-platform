@@ -4,6 +4,9 @@ import dev.kostya.ticketplatform.waitingroom.config.WaitingRoomProperties;
 import dev.kostya.ticketplatform.waitingroom.integration.dto.WaitingRoomSessionInfo;
 import dev.kostya.ticketplatform.waitingroom.repositories.WaitingRoomRepository;
 import dev.kostya.ticketplatform.waitingroom.services.WaitingRoomSessionMetadataService;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,6 +21,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.*;
@@ -32,6 +36,8 @@ class WaitingRoomPromotionJobTest {
     private WaitingRoomRepository waitingRoomRepository;
     @Mock
     private WaitingRoomSessionMetadataService sessionMetadataService;
+    @Spy
+    private MeterRegistry meterRegistry = new SimpleMeterRegistry();
 
     @InjectMocks
     private WaitingRoomPromotionJob job;

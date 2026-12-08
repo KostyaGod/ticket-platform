@@ -41,7 +41,7 @@ public class EventSecurityConfig {
                                 "/event/sessions/available-days/**"
                         ).permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs*/**",
-                                "/actuator/health", "/actuator/info").permitAll()
+                                "/actuator/health", "/actuator/info", "/actuator/prometheus").permitAll()
                         .requestMatchers("/internal/**").hasRole("SERVER")
                         .anyRequest().authenticated()
                 )

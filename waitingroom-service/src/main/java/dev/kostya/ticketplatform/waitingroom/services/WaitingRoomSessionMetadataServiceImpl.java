@@ -4,6 +4,7 @@ import dev.kostya.ticketplatform.common.exception.EntityNotFoundException;
 import dev.kostya.ticketplatform.waitingroom.integration.WaitingRoomSessionProvider;
 import dev.kostya.ticketplatform.waitingroom.integration.dto.WaitingRoomSessionInfo;
 import dev.kostya.ticketplatform.waitingroom.repositories.WaitingRoomSessionCache;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -22,13 +23,23 @@ public class WaitingRoomSessionMetadataServiceImpl implements WaitingRoomSession
     private final WaitingRoomSessionCache sessionCache;
     private final WaitingRoomSessionProvider sessionProvider;
     private final ConcurrentHashMap<Long, CompletableFuture<Optional<WaitingRoomSessionInfo>>> inFlightLoads = new ConcurrentHashMap<>();
+    private final MeterRegistry meterRegistry;
 
     @Override
     public Optional<WaitingRoomSessionInfo> resolve(Long sessionId) {
         return switch (sessionCache.findBySessionId( sessionId )) {
-            case CacheLookupResult.Found(var info) ->  Optional.of( info );
-            case CacheLookupResult.NotFound() -> Optional.empty();
-            case CacheLookupResult.Miss() -> loadAndCacheSingleflight( sessionId );
+            case CacheLookupResult.Found(var info) -> {
+                recordCacheMetric("hit");
+                yield Optional.of(info);
+            }
+            case CacheLookupResult.NotFound() -> {
+                recordCacheMetric("negative_hit");
+                yield Optional.empty();
+            }
+            case CacheLookupResult.Miss() -> {
+                recordCacheMetric("miss");
+                yield loadAndCacheSingleflight(sessionId);
+            }
         };
     }
 
@@ -90,5 +101,9 @@ public class WaitingRoomSessionMetadataServiceImpl implements WaitingRoomSession
             sessionCache.saveNotFound( sessionId );
         }
         return loaded;
+    }
+
+    private void recordCacheMetric(String result) {
+        meterRegistry.counter("ticketplatform.waitingroom.cache.requests", "result", result).increment();
     }
 }

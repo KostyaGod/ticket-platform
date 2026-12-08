@@ -14,6 +14,7 @@ import dev.kostya.ticketplatform.order.repositories.OrderRepository;
 import dev.kostya.ticketplatform.order.repositories.SeatHoldRepository;
 import dev.kostya.ticketplatform.order.websocket.SeatMapBroadcaster;
 import dev.kostya.ticketplatform.order.websocket.dto.SeatMapUpdateMessage;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -33,6 +34,7 @@ public class OrderPaymentCallbackService {
     private final OrderRepository orderRepository;
     private final OrderPaymentEventPublisher paymentEventPublisher;
     private final OrderLifecycleEventPublisher lifecycleEventPublisher;
+    private final MeterRegistry meterRegistry;
 
     public record HoldReleaseDate(
             Long sessionId,
@@ -84,6 +86,8 @@ public class OrderPaymentCallbackService {
         }
 
         order.setOrderStatus( OrderStatus.PAID );
+        String channel = order.getCashierId() != null ? "cashier" : "online";
+        meterRegistry.counter("ticketplatform.orders.paid", "channel", channel).increment();
         order.setFailureReason( null );
 
         if (order.getItems().isEmpty()) {
@@ -230,6 +234,8 @@ public class OrderPaymentCallbackService {
         }
 
         order.setOrderStatus( targetStatus );
+        String reason = targetStatus == OrderStatus.EXPIRED ? "expired" : "payment_failed";
+        meterRegistry.counter("ticketplatform.orders.failed", "reason", reason).increment();
         order.setFailureReason( truncate( failureReason ) );
 
         List<Long> releasedTicketIds = new ArrayList<>();

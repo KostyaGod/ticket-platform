@@ -5,11 +5,14 @@ import dev.kostya.ticketplatform.waitingroom.integration.WaitingRoomSessionProvi
 import dev.kostya.ticketplatform.waitingroom.integration.dto.WaitingRoomSessionInfo;
 import dev.kostya.ticketplatform.waitingroom.repositories.RedisWaitingRoomSessionCache;
 import dev.kostya.ticketplatform.waitingroom.repositories.WaitingRoomSessionCache;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
@@ -31,6 +34,8 @@ class WaitingRoomSessionMetadataServiceTest {
     private WaitingRoomSessionCache sessionCache;
     @Mock
     private WaitingRoomSessionProvider sessionProvider;
+    @Spy
+    private MeterRegistry meterRegistry = new SimpleMeterRegistry();
 
     @InjectMocks
     private WaitingRoomSessionMetadataServiceImpl service;
