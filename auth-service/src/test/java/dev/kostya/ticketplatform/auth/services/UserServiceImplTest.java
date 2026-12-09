@@ -12,6 +12,7 @@ import dev.kostya.ticketplatform.auth.repositories.ScopeRepository;
 import dev.kostya.ticketplatform.auth.repositories.UserRepository;
 import dev.kostya.ticketplatform.common.dto.base.EntityMetadata;
 import dev.kostya.ticketplatform.common.enums.Role;
+import dev.kostya.ticketplatform.common.exception.BadRequestException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -155,6 +156,17 @@ class UserServiceImplTest {
     }
 
     @Test
+    void create_serverRole_throwsBadRequestException() {
+        CreateUserRequest request = new CreateUserRequest(
+                "svc", "svc@example.com", "secret123", Role.ROLE_SERVER, UserStatus.ACTIVE
+        );
+
+        assertThrows(BadRequestException.class, () -> userService.create(request));
+
+        verifyNoInteractions(repository, mapper, passwordEncoder);
+    }
+
+    @Test
     void updateById_whenRoleOrStatusChanges_publishesAccessAttributesChangedEvent() {
         UpdateUserRequest request = new UpdateUserRequest(null, null, Role.ROLE_STAFF, UserStatus.BLOCKED);
 
@@ -169,8 +181,37 @@ class UserServiceImplTest {
         userService.updateById(10L, request);
 
         verify(eventPublisher).publishEvent(
-                new UserDomainEvent.AccessAttributesChanged(10L, UserStatus.BLOCKED)
+                new UserDomainEvent.AccessAttributesChanged(10L, UserStatus.BLOCKED, true)
         );
+    }
+
+    @Test
+    void updateById_demotingStaffToClient_softDeletesActiveScopes() {
+        activeUser.setRole(Role.ROLE_STAFF);
+        UpdateUserRequest request = new UpdateUserRequest(null, null, Role.ROLE_CLIENT, null);
+
+        when(repository.findById(10L)).thenReturn(Optional.of(activeUser));
+        doAnswer(inv -> {
+            activeUser.setRole(Role.ROLE_CLIENT);
+            return null;
+        }).when(mapper).updateEntityFromDto(request, activeUser);
+        when(mapper.toResponse(activeUser)).thenReturn(userResponse);
+
+        userService.updateById(10L, request);
+
+        verify(scopeRepository).softDeleteActiveByUserId(eq(10L), any(UUID.class), any(Instant.class));
+        verify(eventPublisher).publishEvent(
+                new UserDomainEvent.AccessAttributesChanged(10L, UserStatus.ACTIVE, true)
+        );
+    }
+
+    @Test
+    void updateById_serverRole_throwsBadRequestException() {
+        UpdateUserRequest request = new UpdateUserRequest(null, null, Role.ROLE_SERVER, null);
+
+        assertThrows(BadRequestException.class, () -> userService.updateById(10L, request));
+
+        verifyNoInteractions(repository, mapper, eventPublisher);
     }
 
     @Test
@@ -242,6 +283,7 @@ class UserServiceImplTest {
         userService.changePasswordById(10L, request);
 
         assertEquals("new-hashed-pw", activeUser.getPasswordHash());
+        verify(eventPublisher).publishEvent(new UserDomainEvent.PasswordChanged(10L));
     }
 
     @Test
@@ -271,7 +313,7 @@ class UserServiceImplTest {
         userService.changeStatusById(10L, UserStatus.BLOCKED);
 
         assertEquals(UserStatus.BLOCKED, activeUser.getUserStatus());
-        verify(eventPublisher).publishEvent(new UserDomainEvent.AccessAttributesChanged(10L, UserStatus.BLOCKED));
+        verify(eventPublisher).publishEvent(new UserDomainEvent.AccessAttributesChanged(10L, UserStatus.BLOCKED, false));
     }
 
     @Test

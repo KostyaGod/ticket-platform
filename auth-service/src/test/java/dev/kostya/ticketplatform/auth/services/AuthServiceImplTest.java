@@ -240,7 +240,7 @@ class AuthServiceImplTest {
 
         stubValidRefreshToken(oldJti, sessionId, id);
         when(repository.findById(id)).thenReturn(Optional.of(savedClient));
-        when(sessionService.rotateJTI(sessionId)).thenReturn(newJti);
+        when(sessionService.rotateJTI(sessionId, oldJti)).thenReturn(Optional.of(newJti));
 
         Tokens tokens = new Tokens(accessToken, refreshToken);
         AuthResult expected = new AuthResult(tokens, UserAccessResponse.from(expectedPrincipal));
@@ -251,7 +251,7 @@ class AuthServiceImplTest {
 
         assertEquals(expected, result);
         assertAuthentication(expectedPrincipal);
-        verify(sessionService).rotateJTI(sessionId);
+        verify(sessionService).rotateJTI(sessionId, oldJti);
         verify(jwtService).generateTokenPair(principalEq(expectedPrincipal), eq(sessionId), eq(newJti));
         verifyNoInteractions(staffAccessService);
     }
@@ -269,7 +269,7 @@ class AuthServiceImplTest {
         stubValidRefreshToken(oldJti, sessionId, id);
         when(repository.findById(id)).thenReturn(Optional.of(savedClient));
         when(staffAccessService.loadAndCache(id)).thenReturn(snapshot);
-        when(sessionService.rotateJTI(sessionId)).thenReturn(newJti);
+        when(sessionService.rotateJTI(sessionId, oldJti)).thenReturn(Optional.of(newJti));
 
         Tokens tokens = new Tokens(accessToken, refreshToken);
         AuthResult expected = new AuthResult(tokens, UserAccessResponse.from(staffPrincipal));
@@ -281,6 +281,20 @@ class AuthServiceImplTest {
         assertEquals(expected, result);
         assertAuthentication(staffPrincipal);
         verify(staffAccessService).loadAndCache(id);
+    }
+
+    @Test
+    void refresh_shouldThrowException_whenConcurrentRotationFails() {
+        UUID oldJti = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+
+        stubValidRefreshToken(oldJti, sessionId, id);
+        when(repository.findById(id)).thenReturn(Optional.of(savedClient));
+        when(sessionService.rotateJTI(sessionId, oldJti)).thenReturn(Optional.empty());
+
+        assertThrows(InvalidCredentialsException.class, () -> authService.refresh(refreshToken));
+
+        verify(jwtService, never()).generateTokenPair(any(), any(), any());
     }
 
     @Test
@@ -305,7 +319,7 @@ class AuthServiceImplTest {
         assertThrows(InvalidCredentialsException.class, () -> authService.refresh(refreshToken));
 
         verifyNoInteractions(repository, mapper, staffAccessService);
-        verify(sessionService, never()).rotateJTI(any());
+        verify(sessionService, never()).rotateJTI(any(), any());
     }
 
     @Test
@@ -318,7 +332,7 @@ class AuthServiceImplTest {
 
         assertThrows(InvalidCredentialsException.class, () -> authService.refresh(refreshToken));
 
-        verify(sessionService, never()).rotateJTI(any());
+        verify(sessionService, never()).rotateJTI(any(), any());
     }
 
     @Test
@@ -332,7 +346,7 @@ class AuthServiceImplTest {
 
         assertThrows(UserBlockedException.class, () -> authService.refresh(refreshToken));
 
-        verify(sessionService, never()).rotateJTI(any());
+        verify(sessionService, never()).rotateJTI(any(), any());
         verifyNoInteractions(staffAccessService);
     }
 
@@ -347,7 +361,7 @@ class AuthServiceImplTest {
 
         assertThrows(UserBlockedException.class, () -> authService.refresh(refreshToken));
 
-        verify(sessionService, never()).rotateJTI(any());
+        verify(sessionService, never()).rotateJTI(any(), any());
         verifyNoInteractions(staffAccessService);
     }
 

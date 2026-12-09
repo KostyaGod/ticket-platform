@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -37,11 +38,12 @@ public class SessionServiceImpl implements SessionService {
     }
 
     @Override
-    public UUID rotateJTI(UUID sessionId) {
+    public Optional<UUID> rotateJTI(UUID sessionId, UUID expectedJti) {
+        long ttlMs = properties.getRefreshExpiration();
+        long newExpiresAt = System.currentTimeMillis() + ttlMs;
         UUID newJti = UUID.randomUUID();
-        repository.updateJti(sessionId, newJti);
-
-        return newJti;
+        boolean rotated = repository.rotateJti(sessionId, expectedJti, newJti, newExpiresAt, ttlMs);
+        return rotated ? Optional.of(newJti) : Optional.empty();
     }
 
     @Override

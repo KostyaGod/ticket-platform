@@ -22,3 +22,15 @@ CREATE TABLE payments
 );
 
 CREATE INDEX idx_payments_order_id ON payments (order_id);
+
+CREATE UNIQUE INDEX uq_payments_order_active_paid
+    ON payments (order_id)
+    WHERE payment_status IN ('SUCCEEDED', 'PARTIALLY_REFUNDED', 'REFUNDED');
+
+CREATE TABLE processed_refund_events
+(
+    event_id     UUID PRIMARY KEY,
+    order_id     BIGINT         NOT NULL,
+    amount       NUMERIC(10, 2) NOT NULL CHECK (amount > 0),
+    processed_at TIMESTAMPTZ    NOT NULL DEFAULT now()
+);

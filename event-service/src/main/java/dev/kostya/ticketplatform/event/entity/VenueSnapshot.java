@@ -58,7 +58,7 @@ public class VenueSnapshot extends AbstractSyncEntity implements Persistable<Lon
     }
 
     public Long getCityId() {
-        return city.getId();
+        return city != null ? city.getId() : null;
     }
 
     public void addHall(HallSnapshot hall) {

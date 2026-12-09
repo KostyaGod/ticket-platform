@@ -142,7 +142,7 @@ class EventSessionServiceImplTest {
         verify(sessionEventPublisher).publishSessionUpdated(captor.capture());
         assertEquals(EventSessionStatus.SCHEDULED, captor.getValue().sessionStatus());
         assertFalse(captor.getValue().deleted());
-        assertTrue(captor.getValue().isOpenableForSales());;
+        assertTrue(captor.getValue().isOpenableForSales());
         assertEquals(500L, captor.getValue().eventSessionId());
     }
 
@@ -272,7 +272,7 @@ class EventSessionServiceImplTest {
         verify(sessionEventPublisher).publishSessionUpdated(captor.capture());
         assertEquals(EventSessionStatus.SCHEDULED, captor.getValue().sessionStatus());
         assertFalse(captor.getValue().deleted());
-        assertTrue(captor.getValue().isOpenableForSales());;
+        assertTrue(captor.getValue().isOpenableForSales());
     }
 
     @Test

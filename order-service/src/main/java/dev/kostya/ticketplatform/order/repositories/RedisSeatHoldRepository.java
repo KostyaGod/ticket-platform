@@ -107,7 +107,7 @@ public class RedisSeatHoldRepository implements SeatHoldRepository {
            
             local result = {'0'}
             
-            for _, id in pairs(remaining) do
+            for _, id in ipairs(remaining) do
                 if redis.call('GET', ticketPrefix .. id) == userId then
                     table.insert(result, id)
                 else
@@ -192,7 +192,7 @@ public class RedisSeatHoldRepository implements SeatHoldRepository {
 
         List<Long> uniqueIds = deduplicate( ticketIds );
 
-        List<String> keys = new  ArrayList<>( 1 + uniqueIds.size() );
+        List<String> keys = new ArrayList<>( 1 + uniqueIds.size() );
         keys.add( userSetKey( sessionId, userId ) );
         uniqueIds.forEach( id -> keys.add( ticketKey( sessionId, id ) ) );
 
@@ -272,6 +272,9 @@ public class RedisSeatHoldRepository implements SeatHoldRepository {
         uniqueIds.forEach( id -> args.add( id.toString() ) );
 
         String result = redisTemplate.execute(VERIFY_OWNERSHIP_SCRIPT, keys, args.toArray() );
+        if (result == null) {
+            throw new IllegalStateException("Unexpected null response from Redis ownership verification script");
+        }
         if ("OK".equals( result )) {
             return Optional.empty();
         }
@@ -297,7 +300,8 @@ public class RedisSeatHoldRepository implements SeatHoldRepository {
         }
 
         Map<Long, Long> owners = new HashMap<>();
-        for (int i = 0; i < uniqueIds.size(); i++) {
+        int limit = Math.min( uniqueIds.size(), values.size() );
+        for (int i = 0; i < limit; i++) {
             String owner = values.get(i);
             if (owner != null) {
                 owners.put( uniqueIds.get(i), Long.parseLong( owner ) );

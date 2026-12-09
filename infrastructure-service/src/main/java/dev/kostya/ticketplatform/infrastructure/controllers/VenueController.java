@@ -165,9 +165,12 @@ public class VenueController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteVenue(
             @Parameter(description = "ID площадки", required = true)
-            @PathVariable Long id
+            @PathVariable Long id,
+            @Parameter(description = "Флаг каскадного удаления дочерних сущностей")
+            @RequestParam(required = false, defaultValue = "false")
+            boolean cascade
     ) {
-        venueService.delete( id, false );
+        venueService.delete( id, cascade );
     }
 
     @Operation(
@@ -187,8 +190,11 @@ public class VenueController {
     @ResponseStatus(HttpStatus.OK)
     public VenueDetailsResponse restoreVenue(
             @Parameter(description = "ID площадки", required = true)
-            @PathVariable Long id
+            @PathVariable Long id,
+            @Parameter(description = "Флаг каскадного восстановления дочерних сущностей")
+            @RequestParam(required = false, defaultValue = "false")
+            boolean cascade
     ) {
-        return venueService.restore( id, false );
+        return venueService.restore( id, cascade );
     }
 }

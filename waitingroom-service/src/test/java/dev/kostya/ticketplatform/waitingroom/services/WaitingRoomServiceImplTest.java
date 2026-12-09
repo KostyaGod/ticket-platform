@@ -170,6 +170,21 @@ class WaitingRoomServiceImplTest {
     }
 
     @Test
+    void getStatus_queued_returnsCalculatedEstimatedWaitSeconds() {
+        when(sessionMetadataService.resolve(10L)).thenReturn(Optional.of(openSession));
+        when(waitingRoomRepository.getStatus(eq(10L), eq(7L), eq(QueueType.CASHIER), anyLong()))
+                .thenReturn(new WaitingRoomRepository.UserRoomState(WaitingRoomStatus.QUEUED, 10L, 25L, null));
+
+        WaitingRoomStatusResponse response = service.getStatus(10L, venueCashier);
+
+        assertEquals(WaitingRoomStatus.QUEUED, response.status());
+        assertEquals(10L, response.position());
+        assertEquals(25L, response.queueSize());
+        assertEquals(60L, response.estimatedWaitSeconds());
+        verifyNoInteractions(queueTokenService);
+    }
+
+    @Test
     void getStatus_notInRoom_returnsNotInRoom() {
         when(sessionMetadataService.resolve(10L)).thenReturn(Optional.of(openSession));
         when(waitingRoomRepository.getStatus(eq(10L), eq(5L), eq(QueueType.CLIENT), anyLong()))

@@ -34,10 +34,10 @@ public class HttpVenueOwnershipProvider implements VenueOwnershipProvider {
 
     @Override
     public boolean hasActiveVenues(Long organizationId) {
-        Boolean exits = restClient.get()
+        Boolean exists = restClient.get()
                 .uri("/internal/infrastructure/sync/organizations/{organizationId}/venues/exists", organizationId)
                 .retrieve()
                 .body(Boolean.class);
-        return Boolean.TRUE.equals(exits);
+        return Boolean.TRUE.equals(exists);
     }
 }

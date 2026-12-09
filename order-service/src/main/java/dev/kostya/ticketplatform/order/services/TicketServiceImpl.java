@@ -116,6 +116,7 @@ public class TicketServiceImpl implements TicketService {
                 || ticket.getTicketStatus() == TicketStatus.RESERVED) {
             throw new ConflictException("Cannot change price of a ticket in state " + ticket.getTicketStatus());
         }
+        ensureTicketNotHeld(ticket);
 
         ticketMapper.updateEntityFromDto( request, ticket );
         return ticketMapper.toResponse( ticket );
@@ -139,6 +140,7 @@ public class TicketServiceImpl implements TicketService {
                 || ticket.getTicketStatus() == TicketStatus.RESERVED) {
             throw new ConflictException("Cannot change status of a ticket in state " + ticket.getTicketStatus());
         }
+        ensureTicketNotHeld(ticket);
 
         ticketMapper.updateEntityFromDto( request, ticket );
 
@@ -160,6 +162,7 @@ public class TicketServiceImpl implements TicketService {
         return buildSeatMap(sessionId, currentUserId);
     }
 
+    @Transactional(readOnly = true)
     @Override
     public SessionSeatMapResponse getAdminSeatMap(Long sessionId) {
         OrderSessionSnapshot snapshot = sessionSnapshotRepository.findById(sessionId)
@@ -222,6 +225,16 @@ public class TicketServiceImpl implements TicketService {
                         : SeatMapItemStatus.HELD;
             }
         };
+    }
+
+    private void ensureTicketNotHeld(Ticket ticket) {
+        Map<Long, Long> holdOwners = seatHoldRepository.findHoldOwners(
+                ticket.getEventSessionId(),
+                List.of(ticket.getId())
+        );
+        if (holdOwners.containsKey(ticket.getId())) {
+            throw new ConflictException("Ticket " + ticket.getId() + " is currently held by a user");
+        }
     }
 
     private void requireSessionTicketWrite(Long sessionId) {

@@ -194,6 +194,7 @@ class TicketServiceImplTest {
 
         assertSame(expected, ticketService.updateStatus(1L, request));
         verify(ticketMapper).updateEntityFromDto(request, ticket);
+        verify(seatMapBroadcaster).broadcastSingle(10L, 1L, SeatMapItemStatus.BLOCKED, null);
     }
 
     @Test
@@ -202,6 +203,46 @@ class TicketServiceImplTest {
 
         assertThrows(EntityNotFoundException.class,
                 () -> ticketService.updatePrice(99L, new TicketPriceUpdateRequest(new BigDecimal("500.00"))));
+    }
+
+    @Test
+    void updatePrice_heldTicket_throwsConflictException() {
+        Ticket ticket = new Ticket();
+        ticket.setId(1L);
+        ticket.setTicketStatus(TicketStatus.AVAILABLE);
+        ticket.setEventSessionId(10L);
+
+        OrderSessionSnapshot snapshot = new OrderSessionSnapshot();
+        snapshot.setOrganizationId(1L);
+        snapshot.setVenueId(2L);
+
+        when(ticketRepository.findById(1L)).thenReturn(Optional.of(ticket));
+        when(sessionSnapshotRepository.findById(10L)).thenReturn(Optional.of(snapshot));
+        when(seatHoldRepository.findHoldOwners(10L, List.of(1L))).thenReturn(Map.of(1L, 50L));
+
+        assertThrows(ConflictException.class,
+                () -> ticketService.updatePrice(1L, new TicketPriceUpdateRequest(new BigDecimal("2000.00"))));
+        verifyNoInteractions(ticketMapper);
+    }
+
+    @Test
+    void updateStatus_heldTicket_throwsConflictException() {
+        Ticket ticket = new Ticket();
+        ticket.setId(1L);
+        ticket.setTicketStatus(TicketStatus.AVAILABLE);
+        ticket.setEventSessionId(10L);
+
+        OrderSessionSnapshot snapshot = new OrderSessionSnapshot();
+        snapshot.setOrganizationId(1L);
+        snapshot.setVenueId(2L);
+
+        when(ticketRepository.findById(1L)).thenReturn(Optional.of(ticket));
+        when(sessionSnapshotRepository.findById(10L)).thenReturn(Optional.of(snapshot));
+        when(seatHoldRepository.findHoldOwners(10L, List.of(1L))).thenReturn(Map.of(1L, 50L));
+
+        assertThrows(ConflictException.class,
+                () -> ticketService.updateStatus(1L, new TicketStatusUpdateRequest(TicketStatus.BLOCKED)));
+        verifyNoInteractions(ticketMapper, seatMapBroadcaster);
     }
 
     @Test

@@ -18,7 +18,7 @@ import java.util.function.Consumer;
 @Service
 @RequiredArgsConstructor
 public class IntegrationServiceImpl implements IntegrationService {
-    private static final int BATCH_SIZE = 500;
+    private static final int BATCH_SIZE = 100;
 
     private final InfrastructureSnapshotService infrastructureService;
     private final InfrastructureDataProvider dataProvider;

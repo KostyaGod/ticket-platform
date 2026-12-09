@@ -217,13 +217,18 @@ class OrderServiceImplTest {
 
     @Test
     void refundMyTicket_sessionAlreadyStarted_throwsBadRequestException() {
+        Order order = new Order();
+        order.setId(100L);
         OrderItem item = new OrderItem();
         item.setId(9L);
         item.setSessionStartAt(Instant.now().minus(1, ChronoUnit.HOURS));
 
+        when(orderItemRepository.findOrderIdByIdAndUserId(9L, 5L)).thenReturn(Optional.of(100L));
+        when(orderRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(order));
         when(orderItemRepository.findWithOrderAndTicketByIdAndUserId(9L, 5L)).thenReturn(Optional.of(item));
 
         assertThrows(BadRequestException.class, () -> orderService.refundMyTicket(5L, 9L));
+        verify(orderRepository).findByIdForUpdate(100L);
         verifyNoInteractions(eventPublisher);
     }
 
@@ -245,6 +250,8 @@ class OrderServiceImplTest {
                 10L, "Show", "Arena", "Hall 1", item.getSessionStartAt(), 1, 2, "VIP"
         );
 
+        when(orderItemRepository.findOrderIdByIdAndUserId(9L, 5L)).thenReturn(Optional.of(100L));
+        when(orderRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(order));
         when(orderItemRepository.findWithOrderAndTicketByIdAndUserId(9L, 5L)).thenReturn(Optional.of(item));
         when(orderMapper.toClientTicket(item)).thenReturn(ticketResponse);
 
@@ -252,6 +259,7 @@ class OrderServiceImplTest {
 
         assertSame(ticketResponse, result);
         assertEquals(OrderItemStatus.REFUND_PENDING, item.getItemStatus());
+        verify(orderRepository).findByIdForUpdate(100L);
         ArgumentCaptor<RefundRequestedEvent> captor = ArgumentCaptor.forClass(RefundRequestedEvent.class);
         verify(eventPublisher).publishRefundRequested(captor.capture());
         assertEquals(100L, captor.getValue().orderId());
@@ -290,6 +298,7 @@ class OrderServiceImplTest {
         );
 
         when(accessGuard.currentPrincipal()).thenReturn(new UserPrincipal(1L, Role.ROLE_ADMIN));
+        when(orderRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(order));
         when(orderRepository.findWithItemsAndTicketsById(100L)).thenReturn(Optional.of(order));
         when(orderMapper.toDetails(order)).thenReturn(details);
 
@@ -299,6 +308,7 @@ class OrderServiceImplTest {
         assertEquals(OrderItemStatus.REFUND_PENDING, active1.getItemStatus());
         assertEquals(OrderItemStatus.REFUND_PENDING, active2.getItemStatus());
         assertEquals(OrderItemStatus.REFUNDED, alreadyRefunded.getItemStatus());
+        verify(orderRepository).findByIdForUpdate(100L);
 
         ArgumentCaptor<RefundRequestedEvent> captor = ArgumentCaptor.forClass(RefundRequestedEvent.class);
         verify(eventPublisher).publishRefundRequested(captor.capture());
@@ -313,9 +323,11 @@ class OrderServiceImplTest {
         order.setOrderStatus(OrderStatus.PENDING_PAYMENT);
 
         when(accessGuard.currentPrincipal()).thenReturn(new UserPrincipal(1L, Role.ROLE_ADMIN));
+        when(orderRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(order));
         when(orderRepository.findWithItemsAndTicketsById(100L)).thenReturn(Optional.of(order));
 
         assertThrows(ConflictException.class, () -> orderService.refundFullOrder(100L));
+        verify(orderRepository).findByIdForUpdate(100L);
         verifyNoInteractions(eventPublisher);
     }
 
@@ -330,9 +342,11 @@ class OrderServiceImplTest {
         order.addItem(pendingRefund);
 
         when(accessGuard.currentPrincipal()).thenReturn(new UserPrincipal(1L, Role.ROLE_ADMIN));
+        when(orderRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(order));
         when(orderRepository.findWithItemsAndTicketsById(100L)).thenReturn(Optional.of(order));
 
         assertThrows(ConflictException.class, () -> orderService.refundFullOrder(100L));
+        verify(orderRepository).findByIdForUpdate(100L);
         verifyNoInteractions(eventPublisher);
     }
 
@@ -378,11 +392,14 @@ class OrderServiceImplTest {
         snapshot.setOrganizationId(100L);
         snapshot.setVenueId(200L);
 
+        Order order = new Order();
+        order.setId(100L);
         OrderItem item = new OrderItem();
         item.setId(1L);
         item.setEventSessionId(10L);
         item.setItemStatus(OrderItemStatus.ACTIVE);
 
+        when(orderRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(order));
         when(orderItemRepository.findWithOrderAndTicketByIdAndOrderId(1L, 100L)).thenReturn(Optional.of(item));
         when(accessGuard.currentPrincipal()).thenReturn(staff);
         when(sessionSnapshotRepository.findById(10L)).thenReturn(Optional.of(snapshot));
@@ -391,6 +408,7 @@ class OrderServiceImplTest {
 
         assertThrows(ForbiddenException.class, () -> orderService.refundOrderItem(100L, 1L));
         assertEquals(OrderItemStatus.ACTIVE, item.getItemStatus());
+        verify(orderRepository).findByIdForUpdate(100L);
         verifyNoInteractions(eventPublisher);
     }
 

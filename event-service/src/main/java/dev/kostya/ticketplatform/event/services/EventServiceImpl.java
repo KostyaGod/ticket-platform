@@ -23,6 +23,7 @@ import dev.kostya.ticketplatform.event.repositories.EventRepository;
 import dev.kostya.ticketplatform.event.repositories.EventSessionRepository;
 import dev.kostya.ticketplatform.event.specifications.EventSpecification;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -33,6 +34,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class EventServiceImpl implements EventService {
@@ -183,6 +185,18 @@ public class EventServiceImpl implements EventService {
                 if (session.getHall().isDeleted()
                         || session.getVenue().isDeleted()
                         || session.getCity().isDeleted()) {
+                    continue;
+                }
+
+                if (session.getEventStatus() != EventSessionStatus.CANCELLED
+                        && sessionRepository.existsOverlappingSessionExcludingId(
+                                session.getHall().getId(),
+                                session.getId(),
+                                session.getStartAt(),
+                                session.getEndAt()
+                        )) {
+                    log.warn("Skipping restore of session {} for event {}: hall {} already has an overlapping session",
+                            session.getId(), id, session.getHall().getId());
                     continue;
                 }
 

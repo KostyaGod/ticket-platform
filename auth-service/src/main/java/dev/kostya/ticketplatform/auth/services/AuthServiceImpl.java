@@ -23,6 +23,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -97,6 +98,7 @@ public class AuthServiceImpl implements AuthService {
      * @throws EmailAlreadyExistsException    если email уже занят
      * @throws UsernameAlreadyExistsException если username уже занят
      */
+    @Transactional
     @Override
     public AuthResult register(RegisterRequest request) {
         if (repository.existsByEmailAndDeletedAtIsNull(request.email())) {
@@ -153,9 +155,10 @@ public class AuthServiceImpl implements AuthService {
         if (user.isDeleted() || user.getUserStatus() == UserStatus.BLOCKED) {
             throw new UserBlockedException();
         }
+        UUID newJti = sessionService.rotateJTI(sessionId, oldJti)
+                .orElseThrow(InvalidCredentialsException::new);
         List<AccessScope> scopes = loadAndCacheScopesIfNeeded(user);
         UserPrincipal principal = authenticate(user, sessionId, scopes);
-        UUID newJti = sessionService.rotateJTI(sessionId);
         Tokens tokens = jwtService.generateTokenPair(
                 principal,
                 sessionId,

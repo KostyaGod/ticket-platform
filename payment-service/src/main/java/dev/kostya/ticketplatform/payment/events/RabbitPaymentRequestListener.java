@@ -38,7 +38,7 @@ public class RabbitPaymentRequestListener {
                             event.simulateFailure()
                     )
             );
-            if (response.paymentStatus() == PaymentStatus.SUCCEEDED) {
+            if (isPaidStatus(response.paymentStatus())) {
                 resultEventPublisher.publishPaymentCompleted(
                         PaymentCompletedEvent.succeeded(event.orderId(), response.id())
                 );
@@ -64,7 +64,7 @@ public class RabbitPaymentRequestListener {
         log.info("Processing RefundRequestedEvent {} via RabbitMQ for order {}, items {}",
                 event.eventId(), event.orderId(), event.orderItemIds());
         try {
-            paymentService.refundOrderPayment(event.orderId(), event.refundAmount());
+            paymentService.refundOrderPayment(event.eventId(), event.orderId(), event.refundAmount());
             resultEventPublisher.publishRefundCompleted(
                     RefundCompletedEvent.succeeded(
                             event.eventId(),
@@ -86,5 +86,11 @@ public class RabbitPaymentRequestListener {
                     )
             );
         }
+    }
+
+    private boolean isPaidStatus(PaymentStatus status) {
+        return status == PaymentStatus.SUCCEEDED
+                || status == PaymentStatus.PARTIALLY_REFUNDED
+                || status == PaymentStatus.REFUNDED;
     }
 }

@@ -109,6 +109,9 @@ services:
       REDIS_HOST: redis
       RABBITMQ_HOST: rabbitmq
       INFRASTRUCTURE_SERVICE_URL: http://infrastructure-service:8082
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-tOwWg7h6qepErakd4em4btaF64alpqaJNi3QNN5eY0Mp28iJuXeOZVA5XXOn0hxbcA95W4S1efea3o5ia4labw}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-OzuGcImmHgQnFP97TQSy1r0COkLRBMbe9063KoICPnpKPKm3YJJYsVpRhM9RK2Ftjpo3giVJYtdnorEdp0YyJA}
+      JWT_COOKIE_SECURE: ${JWT_COOKIE_SECURE:-false}
       INTERNAL_SECRET: ${INTERNAL_SECRET:-dev-internal-secret-change-in-production}
     depends_on:
       postgres: { condition: service_healthy }
@@ -154,6 +157,7 @@ services:
       EVENT_SERVICE_URL: http://event-service:8083
       PAYMENT_SERVICE_URL: http://payment-service:8085
       WAITING_ROOM_ENABLED: ${WAITING_ROOM_ENABLED:-false}
+      WAITING_ROOM_TOKEN_SECRET: ${WAITING_ROOM_TOKEN_SECRET:-waiting-room-dev-secret-key-change-in-production-32bytes}
       INTERNAL_SECRET: ${INTERNAL_SECRET:-dev-internal-secret-change-in-production}
     depends_on:
       postgres: { condition: service_healthy }
@@ -175,6 +179,7 @@ services:
       RABBITMQ_HOST: rabbitmq
       ORDER_SERVICE_URL: http://order-service:8084
       WAITING_ROOM_ENABLED: ${WAITING_ROOM_ENABLED:-false}
+      WAITING_ROOM_TOKEN_SECRET: ${WAITING_ROOM_TOKEN_SECRET:-waiting-room-dev-secret-key-change-in-production-32bytes}
       INTERNAL_SECRET: ${INTERNAL_SECRET:-dev-internal-secret-change-in-production}
     depends_on:
       redis: { condition: service_healthy }
@@ -199,6 +204,8 @@ services:
       ORDER_WS_URI: ws://order-service:8084
       WAITINGROOM_SERVICE_URI: http://waitingroom-service:8086
       WAITING_ROOM_ENABLED: ${WAITING_ROOM_ENABLED:-false}
+      WAITING_ROOM_TOKEN_SECRET: ${WAITING_ROOM_TOKEN_SECRET:-waiting-room-dev-secret-key-change-in-production-32bytes}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-tOwWg7h6qepErakd4em4btaF64alpqaJNi3QNN5eY0Mp28iJuXeOZVA5XXOn0hxbcA95W4S1efea3o5ia4labw}
       INTERNAL_SECRET: ${INTERNAL_SECRET:-dev-internal-secret-change-in-production}
     depends_on:
       redis: { condition: service_healthy }

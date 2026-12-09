@@ -14,6 +14,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -317,5 +318,35 @@ public interface EventSessionRepository
     List<EventSession> findAllByHallIdAndDeletionOperationIdWithDetails(
             @Param("hallId") Long hallId,
             @Param("opId") UUID opId
+    );
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = """
+    UPDATE event_sessions
+    SET city_id = :cityId,
+        organization_id = :organizationId,
+        updated_at = now()
+    WHERE venue_id = :venueId
+    """, nativeQuery = true)
+    int updateCityAndOrganizationByVenueId(
+            @Param("venueId") Long venueId,
+            @Param("cityId") Long cityId,
+            @Param("organizationId") Long organizationId
+    );
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = """
+    UPDATE event_sessions
+    SET venue_id = :venueId,
+        city_id = :cityId,
+        organization_id = :organizationId,
+        updated_at = now()
+    WHERE hall_id = :hallId
+    """, nativeQuery = true)
+    int updateLocationByHallId(
+            @Param("hallId") Long hallId,
+            @Param("venueId") Long venueId,
+            @Param("cityId") Long cityId,
+            @Param("organizationId") Long organizationId
     );
 }

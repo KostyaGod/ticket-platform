@@ -2,7 +2,6 @@ package dev.kostya.ticketplatform.order.services;
 
 import dev.kostya.ticketplatform.common.dto.base.PageModel;
 import dev.kostya.ticketplatform.common.enums.Permission;
-import dev.kostya.ticketplatform.common.enums.Role;
 import dev.kostya.ticketplatform.common.enums.PaymentMethod;
 import dev.kostya.ticketplatform.common.events.payment.RefundRequestedEvent;
 import dev.kostya.ticketplatform.common.exception.BadRequestException;
@@ -149,6 +148,11 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     @Override
     public TicketResponse refundMyTicket(Long userId, Long itemId) {
+        Long orderId = orderItemRepository.findOrderIdByIdAndUserId( itemId, userId )
+                .orElseThrow(() -> new EntityNotFoundException( "Ticket", itemId ));
+        orderRepository.findByIdForUpdate( orderId )
+                .orElseThrow(() -> new EntityNotFoundException( "Order", orderId ));
+
         OrderItem item = orderItemRepository.findWithOrderAndTicketByIdAndUserId( itemId, userId )
                 .orElseThrow(() -> new EntityNotFoundException( "Ticket", itemId ));
 
@@ -179,6 +183,9 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     @Override
     public OrderDetailsResponse refundOrderItem(Long orderId, Long itemId) {
+        orderRepository.findByIdForUpdate( orderId )
+                .orElseThrow(() -> new EntityNotFoundException( "Order", orderId ));
+
         OrderItem item = orderItemRepository.findWithOrderAndTicketByIdAndOrderId( itemId, orderId )
                 .orElseThrow(() -> new EntityNotFoundException( "OrderItem", itemId ));
         requireSessionPermission(item.getEventSessionId(), Permission.ORDER_REFUND);
@@ -192,6 +199,9 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     @Override
     public OrderDetailsResponse refundFullOrder(Long orderId) {
+        orderRepository.findByIdForUpdate( orderId )
+                .orElseThrow(() -> new EntityNotFoundException("Order", orderId));
+
         Order order = orderRepository.findWithItemsAndTicketsById( orderId )
                 .orElseThrow(() -> new EntityNotFoundException("Order", orderId));
         requireOrderSessionPermission(order, Permission.ORDER_REFUND);

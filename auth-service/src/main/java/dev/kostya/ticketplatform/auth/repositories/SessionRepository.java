@@ -11,7 +11,7 @@ import java.util.UUID;
 public interface SessionRepository {
     void save(Session session);
     Optional<Session> findById(UUID sessionId);
-    void updateJti(UUID sessionId, UUID jti);
+    boolean rotateJti(UUID sessionId, UUID expectedJti, UUID newJti, long newExpiresAt, long ttlMs);
     void delete(UUID sessionId, Long userId);
     void deleteAllByUserId(Long userId);
     boolean existsBySessionIdAndUserId(UUID sessionId, Long userId);

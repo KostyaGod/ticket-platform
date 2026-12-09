@@ -6,7 +6,6 @@ import dev.kostya.ticketplatform.infrastructure.dto.request.SeatCreateRequest;
 import dev.kostya.ticketplatform.infrastructure.dto.request.SeatUpdateRequest;
 import dev.kostya.ticketplatform.infrastructure.dto.response.SeatDetailsResponse;
 import dev.kostya.ticketplatform.infrastructure.entity.Seat;
-import dev.kostya.ticketplatform.infrastructure.enums.SeatType;
 import org.mapstruct.*;
 
 @Mapper(config = CentralMapperConfig.class)

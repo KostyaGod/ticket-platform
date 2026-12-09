@@ -165,9 +165,12 @@ public class HallController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteHall(
             @Parameter(description = "ID зала", required = true)
-            @PathVariable Long id
+            @PathVariable Long id,
+            @Parameter(description = "Флаг каскадного удаления дочерних сущностей")
+            @RequestParam(required = false, defaultValue = "false")
+            boolean cascade
     ) {
-        hallService.delete( id, false );
+        hallService.delete( id, cascade );
     }
 
     @Operation(
@@ -187,8 +190,11 @@ public class HallController {
     @ResponseStatus(HttpStatus.OK)
     public HallDetailsResponse restoreHall(
             @Parameter(description = "ID зала", required = true)
-            @PathVariable Long id
+            @PathVariable Long id,
+            @Parameter(description = "Флаг каскадного восстановления дочерних сущностей")
+            @RequestParam(required = false, defaultValue = "false")
+            boolean cascade
     ) {
-        return hallService.restore( id, false );
+        return hallService.restore( id, cascade );
     }
 }

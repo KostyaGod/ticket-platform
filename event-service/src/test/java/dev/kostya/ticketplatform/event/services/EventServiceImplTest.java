@@ -222,6 +222,45 @@ class EventServiceImplTest {
     }
 
     @Test
+    void restore_cascadeTrue_skipsOverlappingSessions() {
+        UUID opId = event.markDeleted();
+        session.markDeleted(opId);
+
+        EventSession overlappingSession = new EventSession();
+        overlappingSession.setId(502L);
+        overlappingSession.setEvent(event);
+        overlappingSession.setCity(city);
+        overlappingSession.setVenue(venue);
+        overlappingSession.setHall(hall);
+        overlappingSession.setOrganizationId(100L);
+        overlappingSession.setEventStatus(EventSessionStatus.SCHEDULED);
+        overlappingSession.setStartAt(Instant.parse("2026-06-02T19:00:00Z"));
+        overlappingSession.setEndAt(Instant.parse("2026-06-02T21:00:00Z"));
+        overlappingSession.markDeleted(opId);
+
+        when(eventRepository.findById(1L)).thenReturn(Optional.of(event));
+        when(sessionRepository.findAllByDeletionOperationIdWithDetails(opId))
+                .thenReturn(List.of(session, overlappingSession));
+        when(sessionRepository.existsOverlappingSessionExcludingId(
+                hall.getId(), session.getId(), session.getStartAt(), session.getEndAt()
+        )).thenReturn(false);
+        when(sessionRepository.existsOverlappingSessionExcludingId(
+                hall.getId(), overlappingSession.getId(), overlappingSession.getStartAt(), overlappingSession.getEndAt()
+        )).thenReturn(true);
+        when(eventMapper.toDetailsResponse(event)).thenReturn(detailsResponse);
+
+        eventService.restore(1L, true);
+
+        assertFalse(event.isDeleted());
+        assertFalse(session.isDeleted());
+        assertTrue(overlappingSession.isDeleted());
+
+        ArgumentCaptor<EventSessionUpdatedEvent> captor = ArgumentCaptor.forClass(EventSessionUpdatedEvent.class);
+        verify(sessionEventPublisher, times(1)).publishSessionUpdated(captor.capture());
+        assertEquals(500L, captor.getValue().eventSessionId());
+    }
+
+    @Test
     void restore_notDeleted_throwsEntityNotDeletedException() {
         when(eventRepository.findById(1L)).thenReturn(Optional.of(event));
 

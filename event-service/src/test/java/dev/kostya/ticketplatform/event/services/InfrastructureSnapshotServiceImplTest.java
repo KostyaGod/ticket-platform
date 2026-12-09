@@ -117,7 +117,71 @@ class InfrastructureSnapshotServiceImplTest {
         assertEquals("New Hall", captor.getValue().hallName());
         assertEquals(EventSessionStatus.SCHEDULED, captor.getValue().sessionStatus());
         assertFalse(captor.getValue().deleted());
-        assertTrue(captor.getValue().isOpenableForSales());;
+        assertTrue(captor.getValue().isOpenableForSales());
+    }
+
+    @Test
+    void upsertVenueSnapshot_cityOrOrgChanged_updatesSessionsAndRepublishes() {
+        Instant older = Instant.parse("2026-06-01T11:00:00Z");
+        Instant newer = Instant.parse("2026-06-01T12:00:00Z");
+
+        CitySnapshot oldCity = new CitySnapshot(10L, "Moscow");
+        CitySnapshot newCity = new CitySnapshot(11L, "Saint Petersburg");
+        VenueSnapshot existing = new VenueSnapshot(20L, "Arena", oldCity, 100L);
+        existing.setSyncedAt(older);
+
+        HallSnapshot hall = new HallSnapshot(30L, "Main Hall", existing);
+        Event event = new Event();
+        event.setId(1L);
+        event.setName("Show");
+        EventSession session = buildSession(500L, event, newCity, existing, hall);
+        session.setOrganizationId(200L);
+
+        when(venueRepository.findById(20L)).thenReturn(Optional.of(existing));
+        when(entityManager.getReference(CitySnapshot.class, 11L)).thenReturn(newCity);
+        when(eventSessionRepository.findAllActiveByVenueIdWithDetails(20L)).thenReturn(List.of(session));
+
+        service.upsertVenueSnapshot(new VenueSyncedEvent(UUID.randomUUID(), 20L, 11L, 200L, "Arena", newer));
+
+        verify(venueRepository).save(existing);
+        verify(eventSessionRepository).updateCityAndOrganizationByVenueId(20L, 11L, 200L);
+        ArgumentCaptor<EventSessionUpdatedEvent> captor = ArgumentCaptor.forClass(EventSessionUpdatedEvent.class);
+        verify(sessionEventPublisher).publishSessionUpdated(captor.capture());
+        assertEquals(200L, captor.getValue().organizationId());
+    }
+
+    @Test
+    void upsertHallSnapshot_venueChanged_updatesSessionLocationAndRepublishes() {
+        Instant older = Instant.parse("2026-06-01T11:00:00Z");
+        Instant newer = Instant.parse("2026-06-01T12:00:00Z");
+
+        CitySnapshot oldCity = new CitySnapshot(10L, "Moscow");
+        VenueSnapshot oldVenue = new VenueSnapshot(20L, "Old Arena", oldCity, 100L);
+        CitySnapshot newCity = new CitySnapshot(11L, "Kazan");
+        VenueSnapshot newVenue = new VenueSnapshot(21L, "New Arena", newCity, 200L);
+
+        HallSnapshot existing = new HallSnapshot(30L, "Main Hall", oldVenue);
+        existing.setSyncedAt(older);
+
+        Event event = new Event();
+        event.setId(1L);
+        event.setName("Show");
+        EventSession session = buildSession(500L, event, newCity, newVenue, existing);
+        session.setOrganizationId(200L);
+
+        when(hallRepository.findById(30L)).thenReturn(Optional.of(existing));
+        when(entityManager.getReference(VenueSnapshot.class, 21L)).thenReturn(newVenue);
+        when(venueRepository.findById(21L)).thenReturn(Optional.of(newVenue));
+        when(eventSessionRepository.findAllActiveByHallIdWithDetails(30L)).thenReturn(List.of(session));
+
+        service.upsertHallSnapshot(new HallSyncedEvent(UUID.randomUUID(), 30L, 21L, "Main Hall", newer));
+
+        verify(hallRepository).save(existing);
+        verify(eventSessionRepository).updateLocationByHallId(30L, 21L, 11L, 200L);
+        ArgumentCaptor<EventSessionUpdatedEvent> captor = ArgumentCaptor.forClass(EventSessionUpdatedEvent.class);
+        verify(sessionEventPublisher).publishSessionUpdated(captor.capture());
+        assertEquals(21L, captor.getValue().venueId());
+        assertEquals(200L, captor.getValue().organizationId());
     }
 
     @Test
@@ -204,7 +268,37 @@ class InfrastructureSnapshotServiceImplTest {
         assertEquals(500L, captor.getValue().eventSessionId());
         assertEquals(EventSessionStatus.SCHEDULED, captor.getValue().sessionStatus());
         assertFalse(captor.getValue().deleted());
-        assertTrue(captor.getValue().isOpenableForSales());;
+        assertTrue(captor.getValue().isOpenableForSales());
+    }
+
+    @Test
+    void handleEntityRestored_hall_skipsOverlappingSession() {
+        UUID opId = UUID.randomUUID();
+        Instant now = Instant.parse("2026-06-01T12:00:00Z");
+
+        CitySnapshot city = new CitySnapshot(10L, "Moscow");
+        VenueSnapshot venue = new VenueSnapshot(20L, "Arena", city, 100L);
+        HallSnapshot hall = new HallSnapshot(30L, "Hall A", venue);
+
+        Event activeEvent = new Event();
+        activeEvent.setId(1L);
+        activeEvent.setName("Active Show");
+        EventSession overlapping = buildSession(502L, activeEvent, city, venue, hall);
+        overlapping.markDeleted(opId);
+
+        when(eventSessionRepository.findAllByHallIdAndDeletionOperationIdWithDetails(30L, opId))
+                .thenReturn(List.of(overlapping));
+        when(eventSessionRepository.existsOverlappingSessionExcludingId(
+                30L, 502L, overlapping.getStartAt(), overlapping.getEndAt()
+        )).thenReturn(true);
+
+        service.handleEntityRestored(new InfrastructureEntityRestoredEvent(
+                UUID.randomUUID(), InfrastructureEntityType.HALL, 30L, opId, now
+        ));
+
+        verify(hallRepository).restoreById(30L, now);
+        assertTrue(overlapping.isDeleted());
+        verifyNoInteractions(sessionEventPublisher);
     }
 
     private EventSession buildSession(

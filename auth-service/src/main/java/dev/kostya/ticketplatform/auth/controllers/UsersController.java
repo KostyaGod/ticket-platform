@@ -120,7 +120,7 @@ public class UsersController {
             @ApiResponse(responseCode = "404", description = "Пользователь не найден",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('USER_MANAGE')")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteProfile(
@@ -146,7 +146,7 @@ public class UsersController {
             @ApiResponse(responseCode = "404", description = "Пользователь не найден",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('USER_MANAGE')")
     @PostMapping("/{id}/restore")
     @ResponseStatus(HttpStatus.OK)
     public UserResponse restoreUser(
@@ -189,7 +189,7 @@ public class UsersController {
             @ApiResponse(responseCode = "403", description = "Недостаточно прав (требуется ADMIN или SERVER)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('USER_MANAGE')")
     @GetMapping()
     @ResponseStatus(HttpStatus.OK)
     public UserPageResponse getUsers(
@@ -217,7 +217,7 @@ public class UsersController {
             @ApiResponse(responseCode = "409", description = "Пользователь с таким email или username уже существует",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('USER_MANAGE')")
     @PostMapping()
     @ResponseStatus(HttpStatus.CREATED)
     public UserResponse createUser(
@@ -240,7 +240,7 @@ public class UsersController {
             @ApiResponse(responseCode = "404", description = "Пользователь не найден",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('USER_MANAGE')")
     @PatchMapping("/{id}")
     @ResponseStatus(HttpStatus.OK)
     public UserResponse updateUser(
@@ -267,7 +267,7 @@ public class UsersController {
             @ApiResponse(responseCode = "404", description = "Пользователь не найден",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('USER_MANAGE')")
     @PatchMapping("/{id}/status")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void setUserStatus(

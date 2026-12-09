@@ -69,7 +69,7 @@ class ScopeServiceImplTest {
         scope.setOrganization(organization);
         scope.setScopedRole(ScopedRole.MANAGER);
 
-        when(userRepository.existsById(10L)).thenReturn(true);
+        when(userRepository.existsByIdAndDeletedAtIsNull(10L)).thenReturn(true);
         when(scopeRepository.findAllActiveByUserId(10L)).thenReturn(List.of(scope));
 
         List<ScopeResponse> result = scopeService.getUserScopes(10L);
@@ -81,7 +81,7 @@ class ScopeServiceImplTest {
 
     @Test
     void getUserScopes_userNotFound_throwsEntityNotFoundException() {
-        when(userRepository.existsById(10L)).thenReturn(false);
+        when(userRepository.existsByIdAndDeletedAtIsNull(10L)).thenReturn(false);
 
         assertThrows(EntityNotFoundException.class, () -> scopeService.getUserScopes(10L));
     }

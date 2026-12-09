@@ -24,7 +24,7 @@ public class PersistenceExceptionHandler {
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
     public ErrorResponse handleOptimisticLockingFailure(ObjectOptimisticLockingFailureException ex) {
         return new ErrorResponse(
-                HttpStatus.CONTINUE.value(),
+                HttpStatus.CONFLICT.value(),
                 HttpStatus.CONFLICT.getReasonPhrase(),
                 "Resource was modified concurrently. Please retry the operation."
         );

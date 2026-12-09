@@ -2,7 +2,6 @@ package dev.kostya.ticketplatform.auth.repositories;
 
 import dev.kostya.ticketplatform.auth.dto.response.SessionResponse;
 import dev.kostya.ticketplatform.auth.exception.SessionNotFoundException;
-import dev.kostya.ticketplatform.auth.config.JwtProperties;
 import dev.kostya.ticketplatform.auth.security.Session;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -13,11 +12,8 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
-
-// Добавить expiredAt user:{userId} и при создании сессии/обновлении
-// ttl проверять условие: если user:{userId}:ttl < newTtl ->
-// {userId}:newTtl + 240сек(примерно)
 
 /**
  * Репозиторий для управления пользовательскими сессиями в хранилище Redis.
@@ -40,7 +36,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class RedisSessionRepository implements SessionRepository {
     private final StringRedisTemplate redisTemplate;
-    private final JwtProperties properties;
 
     private static final String SESSION_KEY_PREFIX = "session:";
     private static final String USER_KEY_PREFIX = "user:";
@@ -50,15 +45,31 @@ public class RedisSessionRepository implements SessionRepository {
     private static final String CREATED_AT_FIELD = "createdAt";
     private static final String EXPIRES_AT_FIELD = "expiresAt";
 
-    private static final DefaultRedisScript<Long> UPDATE_JTI_SCRIPT = createUpdateJtiScript();
+    private static final long USER_KEY_TTL_BUFFER_MS = Duration.ofMinutes(4).toMillis();
 
-    private static DefaultRedisScript<Long> createUpdateJtiScript() {
+    private static final DefaultRedisScript<Long> ROTATE_JTI_SCRIPT = createRotateJtiScript();
+
+    private static DefaultRedisScript<Long> createRotateJtiScript() {
         DefaultRedisScript<Long> script = new DefaultRedisScript<>();
         script.setScriptText("""
                 if redis.call('EXISTS', KEYS[1]) == 0 then
                     return 0
                 end
-                redis.call('HSET', KEYS[1], ARGV[1], ARGV[2])
+                local currentJti = redis.call('HGET', KEYS[1], 'jti')
+                if currentJti ~= ARGV[1] then
+                    return 0
+                end
+                redis.call('HSET', KEYS[1], 'jti', ARGV[2], 'expiresAt', ARGV[3])
+                redis.call('PEXPIRE', KEYS[1], tonumber(ARGV[4]))
+                local userId = redis.call('HGET', KEYS[1], 'userId')
+                if userId then
+                    local userKey = ARGV[5] .. userId
+                    local userTtl = redis.call('PTTL', userKey)
+                    local desiredUserTtl = tonumber(ARGV[4]) + tonumber(ARGV[6])
+                    if userTtl < desiredUserTtl then
+                        redis.call('PEXPIRE', userKey, desiredUserTtl)
+                    end
+                end
                 return 1
                 """);
         script.setResultType(Long.class);
@@ -85,37 +96,54 @@ public class RedisSessionRepository implements SessionRepository {
                 EXPIRES_AT_FIELD, String.valueOf(session.getExpiresAt())
         );
 
+        long ttlMs = Math.max(1L, session.getExpiresAt() - System.currentTimeMillis());
+        String userKey = userKey(session.getUserId());
+
         redisTemplate.opsForHash().putAll(sessionKey, data);
-        redisTemplate.expire(
-                sessionKey,
-                Duration.ofMillis(
-                        session.getExpiresAt() - System.currentTimeMillis()
-                )
-        );
+        redisTemplate.expire(sessionKey, Duration.ofMillis(ttlMs));
         redisTemplate.opsForSet().add(
-                userKey(session.getUserId()),
+                userKey,
                 session.getSessionId().toString()
         );
+        extendUserKeyTtlIfNeeded(userKey, ttlMs + USER_KEY_TTL_BUFFER_MS);
     }
 
     /**
-     * Атомарно обновляет JWT ID (JTI) сессии при ротации Refresh токена.
-     * Защищает от Replay-атак: если токен попытаются использовать повторно с устаревшим JTI,
-     * валидация будет отклонена.
+     * Атомарно проверяет текущий JTI сессии и обновляет его на новый при ротации Refresh токена,
+     * одновременно продлевая срок жизни сессии и множества сессий пользователя.
      *
-     * @param sessionId идентификатор сессии
-     * @param jti       новый сгенерированный JTI
+     * @param sessionId    идентификатор сессии
+     * @param expectedJti  ожидаемый текущий JTI из предъявленного Refresh токена
+     * @param newJti       новый сгенерированный JTI
+     * @param newExpiresAt новое время истечения сессии (epoch millis)
+     * @param ttlMs        новый TTL сессии в миллисекундах
+     * @return {@code true}, если сессия существовала, JTI совпал и был обновлен; иначе {@code false}
      */
     @Override
-    public void updateJti(UUID sessionId, UUID jti) {
+    public boolean rotateJti(
+            UUID sessionId,
+            UUID expectedJti,
+            UUID newJti,
+            long newExpiresAt,
+            long ttlMs
+    ) {
         Long updated = redisTemplate.execute(
-                UPDATE_JTI_SCRIPT,
+                ROTATE_JTI_SCRIPT,
                 List.of(sessionKey(sessionId)),
-                JTI_FIELD,
-                jti.toString()
+                expectedJti.toString(),
+                newJti.toString(),
+                String.valueOf(newExpiresAt),
+                String.valueOf(ttlMs),
+                USER_KEY_PREFIX,
+                String.valueOf(USER_KEY_TTL_BUFFER_MS)
         );
-        if (updated == null || updated == 0L) {
-            throw new SessionNotFoundException();
+        return updated != null && updated == 1L;
+    }
+
+    private void extendUserKeyTtlIfNeeded(String userKey, long desiredTtlMs) {
+        Long currentTtl = redisTemplate.getExpire(userKey, TimeUnit.MILLISECONDS);
+        if (currentTtl == null || currentTtl < desiredTtlMs) {
+            redisTemplate.expire(userKey, Duration.ofMillis(desiredTtlMs));
         }
     }
 
@@ -337,10 +365,6 @@ public class RedisSessionRepository implements SessionRepository {
 
     private String sessionKey(UUID sessionId) {
         return SESSION_KEY_PREFIX + sessionId;
-    }
-
-    private String userKey(String userId) {
-        return USER_KEY_PREFIX + userId;
     }
 
     private String userKey(Long userId) {

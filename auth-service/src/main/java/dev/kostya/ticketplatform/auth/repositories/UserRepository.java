@@ -16,6 +16,7 @@ public interface UserRepository
     boolean existsByEmail(String email);
 
     Optional<User> findByIdAndDeletedAtIsNull(Long id);
+    boolean existsByIdAndDeletedAtIsNull(Long id);
     Optional<User> findByUsernameAndDeletedAtIsNull(String username);
     Optional<User> findByEmailAndDeletedAtIsNull(String email);
     boolean existsByUsernameAndDeletedAtIsNull(String username);

@@ -26,9 +26,14 @@ public class AuthEventListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onUserAccessAttributesChanged(UserDomainEvent.AccessAttributesChanged event) {
-        if (event.newStatus() == UserStatus.BLOCKED) {
+        if (event.newStatus() == UserStatus.BLOCKED || event.roleChanged()) {
             sessionService.deleteAllSessions( event.userId() );
         }
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onPasswordChanged(UserDomainEvent.PasswordChanged event) {
+        sessionService.deleteAllSessions( event.userId() );
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)

@@ -13,6 +13,7 @@ import dev.kostya.ticketplatform.auth.repositories.ScopeRepository;
 import dev.kostya.ticketplatform.auth.repositories.UserRepository;
 import dev.kostya.ticketplatform.auth.specifications.UserSpecification;
 import dev.kostya.ticketplatform.common.enums.Role;
+import dev.kostya.ticketplatform.common.exception.BadRequestException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -21,8 +22,6 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Instant;
 import java.util.List;
@@ -62,6 +61,7 @@ public class UserServiceImpl implements UserService {
     @Transactional
     @Override
     public UserResponse create(CreateUserRequest request) {
+        validateAssignableRole( request.role() );
         validateUniqueness( null, request.username(), request.email() );
 
         User user = mapper.toEntity( request );
@@ -79,6 +79,7 @@ public class UserServiceImpl implements UserService {
     @Transactional
     @Override
     public UserResponse updateById(Long id, UpdateUserRequest request) {
+        validateAssignableRole( request.role() );
         User user = repository.findById( id )
                 .orElseThrow( () -> new UserNotFoundException( id ) );
 
@@ -94,9 +95,14 @@ public class UserServiceImpl implements UserService {
             return mapper.toResponse( user );
         }
 
-        if (oldRole != user.getRole() || oldStatus != user.getUserStatus()) {
+        boolean roleChanged = oldRole != user.getRole();
+        if (oldRole == Role.ROLE_STAFF && user.getRole() != Role.ROLE_STAFF) {
+            scopeRepository.softDeleteActiveByUserId( id, UUID.randomUUID(), Instant.now() );
+        }
+
+        if (roleChanged || oldStatus != user.getUserStatus()) {
             eventPublisher.publishEvent(
-                    new UserDomainEvent.AccessAttributesChanged( id, user.getUserStatus() )
+                    new UserDomainEvent.AccessAttributesChanged( id, user.getUserStatus(), roleChanged )
             );
         }
 
@@ -138,6 +144,7 @@ public class UserServiceImpl implements UserService {
         )) throw new CurrentPasswordMismatchException();
 
         user.setPasswordHash( passwordEncoder.encode( request.newPassword() ) );
+        eventPublisher.publishEvent( new UserDomainEvent.PasswordChanged( id ) );
     }
 
     @Transactional
@@ -151,7 +158,7 @@ public class UserServiceImpl implements UserService {
 
         if (!user.isDeleted() && oldStatus != status) {
             eventPublisher.publishEvent(
-                    new UserDomainEvent.AccessAttributesChanged( id, user.getUserStatus() )
+                    new UserDomainEvent.AccessAttributesChanged( id, user.getUserStatus(), false )
             );
         }
     }
@@ -214,6 +221,12 @@ public class UserServiceImpl implements UserService {
 
         eventPublisher.publishEvent(new UserDomainEvent.Restored( id ));
         return mapper.toResponse( user );
+    }
+
+    private void validateAssignableRole(Role role) {
+        if (role == Role.ROLE_SERVER) {
+            throw new BadRequestException("Cannot assign ROLE_SERVER via user management API");
+        }
     }
 
     private void validateUniqueness(User currentUser, String newUsername, String newEmail) {

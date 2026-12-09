@@ -86,7 +86,7 @@ public class CookieServiceImpl implements CookieService {
 
         for (Cookie cookie : cookies) {
             if (cookie.getName().equals(cookieName)) {
-                return Optional.of(cookie.getValue());
+                return Optional.ofNullable(cookie.getValue());
             }
         }
 

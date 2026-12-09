@@ -112,9 +112,12 @@ public class AuthController {
             HttpServletResponse response,
             HttpServletRequest request
     ) {
-        String refreshToken = cookieService.extractRefreshToken(request).orElseThrow(InvalidCredentialsException::new);
-        authService.logout(refreshToken);
-        cookieService.clearCookies(response);
+        try {
+            String refreshToken = cookieService.extractRefreshToken(request).orElseThrow(InvalidCredentialsException::new);
+            authService.logout(refreshToken);
+        } finally {
+            cookieService.clearCookies(response);
+        }
     }
 
     private void addCookies(HttpServletResponse response, Tokens tokens) {

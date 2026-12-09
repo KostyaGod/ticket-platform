@@ -1,6 +1,7 @@
 package dev.kostya.ticketplatform.gateway.security;
 
 
+import dev.kostya.ticketplatform.common.enums.Role;
 import dev.kostya.ticketplatform.gateway.config.GatewayProperties;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
@@ -65,6 +66,11 @@ public class QueueTokenGatewayFilter implements GlobalFilter, Ordered {
         Long userId = exchange.getAttribute(JwtAuthGatewayFilter.ATTR_USER_ID);
         if (userId == null) {
             return errorWriter.writeError(exchange, HttpStatus.UNAUTHORIZED, "Authentication required");
+        }
+
+        Role userRole = exchange.getAttribute(JwtAuthGatewayFilter.ATTR_USER_ROLE);
+        if (userRole == Role.ROLE_ADMIN || userRole == Role.ROLE_SERVER) {
+            return chain.filter(exchange);
         }
 
         String queueToken = exchange.getRequest().getHeaders().getFirst(QUEUE_TOKEN_HEADER);

@@ -21,7 +21,6 @@ import dev.kostya.ticketplatform.order.repositories.OrderRepository;
 import dev.kostya.ticketplatform.order.repositories.SessionSnapshotRepository;
 import dev.kostya.ticketplatform.order.repositories.TicketRepository;
 import lombok.RequiredArgsConstructor;
-import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 

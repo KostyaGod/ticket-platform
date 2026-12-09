@@ -20,6 +20,7 @@ public class OrderSessionSnapshotService {
         snapshotRepository.findById( event.eventSessionId() ).ifPresentOrElse(
                 snapshot -> {
                     if (snapshot.getSyncedAt() != null
+                            && event.occurredAt() != null
                             && event.occurredAt().isBefore( snapshot.getSyncedAt() )) {
                         log.debug("Ignoring stale EventSessionUpdatedEvent {} for session {}",
                                 event.eventId(), event.eventSessionId());

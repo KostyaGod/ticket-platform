@@ -5,13 +5,14 @@ import dev.kostya.ticketplatform.auth.security.Session;
 import dev.kostya.ticketplatform.common.security.UserPrincipal;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface SessionService {
     Session createSession(UserPrincipal userPrincipal);
     void deleteSession(UUID sessionId, Long userId);
     void deleteAllSessions(Long userId);
-    UUID rotateJTI(UUID sessionId);
+    Optional<UUID> rotateJTI(UUID sessionId, UUID expectedJti);
     boolean validate(UUID sessionId, UUID jti);
     void save(Session session);
 

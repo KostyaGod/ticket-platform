@@ -30,10 +30,10 @@ local function promoteFrom(queueKey, count)
     if count <= 0 then
         return 0
     end
-    local pooped = redis.call('ZPOPMIN', queueKey, count)
+    local popped = redis.call('ZPOPMIN', queueKey, count)
     local moved = 0
-    for i = 1, #pooped, 2 do
-        redis.call('ZADD', activeKey, expiresAt, pooped[i])
+    for i = 1, #popped, 2 do
+        redis.call('ZADD', activeKey, expiresAt, popped[i])
         moved = moved + 1
     end
     return moved

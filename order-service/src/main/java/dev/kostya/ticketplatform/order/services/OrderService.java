@@ -1,7 +1,6 @@
 package dev.kostya.ticketplatform.order.services;
 
 import dev.kostya.ticketplatform.common.dto.base.PageModel;
-import dev.kostya.ticketplatform.common.enums.Role;
 import dev.kostya.ticketplatform.order.dto.request.CashierCheckoutRequest;
 import dev.kostya.ticketplatform.order.dto.request.CheckoutRequest;
 import dev.kostya.ticketplatform.order.dto.request.OrderFilter;

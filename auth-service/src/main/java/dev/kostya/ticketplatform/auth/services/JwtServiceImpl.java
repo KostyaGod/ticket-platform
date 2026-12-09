@@ -3,6 +3,7 @@ package dev.kostya.ticketplatform.auth.services;
 import dev.kostya.ticketplatform.auth.security.TokenIdentity;
 import dev.kostya.ticketplatform.common.enums.Role;
 import dev.kostya.ticketplatform.auth.config.JwtProperties;
+import dev.kostya.ticketplatform.auth.exception.InvalidCredentialsException;
 import dev.kostya.ticketplatform.auth.security.Tokens;
 import dev.kostya.ticketplatform.common.security.UserPrincipal;
 import io.jsonwebtoken.Claims;
@@ -123,12 +124,7 @@ public class JwtServiceImpl implements JwtService {
      */
     @Override
     public boolean validateAccess(String token) {
-        try {
-            extractClaimsAccess(token);
-            return true;
-        } catch (JwtException | IllegalArgumentException e) {
-            return false;
-        }
+        return extractTokenIdentity(token).isPresent();
     }
 
     /**
@@ -140,7 +136,16 @@ public class JwtServiceImpl implements JwtService {
     @Override
     public boolean validateRefresh(String token) {
         try {
-            extractClaimsRefresh(token);
+            Claims claims = extractClaimsRefresh(token);
+            String subject = claims.getSubject();
+            String sessionClaim = claims.get("session", String.class);
+            String jtiClaim = claims.get("jti", String.class);
+            if (subject == null || sessionClaim == null || jtiClaim == null) {
+                return false;
+            }
+            Long.valueOf(subject);
+            UUID.fromString(sessionClaim);
+            UUID.fromString(jtiClaim);
             return true;
         } catch (JwtException | IllegalArgumentException e) {
             return false;
@@ -149,61 +154,81 @@ public class JwtServiceImpl implements JwtService {
 
     @Override
     public Long extractUserIdAccess(String token) {
-        return Long.valueOf(
-                extractClaimsAccess(token).getSubject()
-        );
+        return parseUserId(extractClaimsAccess(token).getSubject());
     }
 
     @Override
     public Long extractUserIdRefresh(String token) {
-        return Long.valueOf(
-                extractClaimsRefresh(token).getSubject()
-        );
+        return parseUserId(extractClaimsRefresh(token).getSubject());
     }
 
     @Override
     public UUID extractSessionIdAccess(String token) {
-        return UUID.fromString(
-                extractClaimsAccess(token)
-                        .get("session", String.class)
-        );
+        return parseUuid(extractClaimsAccess(token).get("session", String.class));
     }
 
     @Override
     public UUID extractSessionIdRefresh(String token) {
-        return UUID.fromString(
-                extractClaimsRefresh(token)
-                        .get("session", String.class)
-        );
+        return parseUuid(extractClaimsRefresh(token).get("session", String.class));
     }
 
     @Override
     public Role extractRole(String token) {
-        return Role.valueOf(
-                extractClaimsAccess(token)
-                        .get("role", String.class)
-        );
+        String roleClaim = extractClaimsAccess(token).get("role", String.class);
+        if (roleClaim == null) {
+            throw new InvalidCredentialsException();
+        }
+        try {
+            return Role.valueOf(roleClaim);
+        } catch (IllegalArgumentException ex) {
+            throw new InvalidCredentialsException();
+        }
     }
 
     @Override
     public UUID extractJTI(String token) {
-        return UUID.fromString(
-                extractClaimsRefresh(token)
-                        .get("jti", String.class)
-        );
+        return parseUuid(extractClaimsRefresh(token).get("jti", String.class));
     }
 
     @Override
     public Optional<TokenIdentity> extractTokenIdentity(String token) {
         try {
             Claims claims = extractClaimsAccess(token);
-            Long userId = Long.valueOf(claims.getSubject());
-            Role role = Role.valueOf(claims.get("role", String.class));
-            UUID sessionId = UUID.fromString(claims.get("session", String.class));
+            String subject = claims.getSubject();
+            String roleClaim = claims.get("role", String.class);
+            String sessionClaim = claims.get("session", String.class);
+            if (subject == null || roleClaim == null || sessionClaim == null) {
+                return Optional.empty();
+            }
+            Long userId = Long.valueOf(subject);
+            Role role = Role.valueOf(roleClaim);
+            UUID sessionId = UUID.fromString(sessionClaim);
 
             return Optional.of(new TokenIdentity(userId, role, sessionId));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
+        }
+    }
+
+    private Long parseUserId(String subject) {
+        if (subject == null) {
+            throw new InvalidCredentialsException();
+        }
+        try {
+            return Long.valueOf(subject);
+        } catch (NumberFormatException ex) {
+            throw new InvalidCredentialsException();
+        }
+    }
+
+    private UUID parseUuid(String value) {
+        if (value == null) {
+            throw new InvalidCredentialsException();
+        }
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException ex) {
+            throw new InvalidCredentialsException();
         }
     }
 

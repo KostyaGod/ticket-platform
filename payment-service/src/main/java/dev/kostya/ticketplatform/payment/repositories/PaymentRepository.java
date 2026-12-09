@@ -37,4 +37,7 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
             Long orderId,
             PaymentStatus paymentStatus
     );
+
+    @Query(value = "SELECT 1 FROM pg_advisory_xact_lock(:orderId)", nativeQuery = true)
+    Integer acquireOrderPaymentLock(@Param("orderId") Long orderId);
 }

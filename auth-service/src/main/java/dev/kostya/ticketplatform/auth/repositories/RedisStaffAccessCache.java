@@ -4,6 +4,7 @@ import dev.kostya.ticketplatform.common.enums.Role;
 import dev.kostya.ticketplatform.common.security.AccessScope;
 import dev.kostya.ticketplatform.common.security.StaffAccessSnapshot;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -11,6 +12,7 @@ import java.time.Duration;
 import java.util.*;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Repository
 @RequiredArgsConstructor
 public class RedisStaffAccessCache {
@@ -26,13 +28,26 @@ public class RedisStaffAccessCache {
             return Optional.empty();
         }
 
-        Role role = Role.valueOf( (String) entries.get("role") );
-        boolean active = Boolean.parseBoolean( (String) entries.get("active") );
-        List<AccessScope> scopes = parseScopes( (String) entries.get("scopes") );
+        Object roleObj = entries.get("role");
+        Object activeObj = entries.get("active");
+        if (!(roleObj instanceof String roleStr) || !(activeObj instanceof String activeStr)) {
+            log.warn("Corrupted staff access cache entry for user {}, treating as miss", userId);
+            return Optional.empty();
+        }
 
-        return Optional.of(
-                new StaffAccessSnapshot( userId, role, active, scopes )
-        );
+        try {
+            Role role = Role.valueOf( roleStr );
+            boolean active = Boolean.parseBoolean( activeStr );
+            Object scopesObj = entries.get("scopes");
+            List<AccessScope> scopes = parseScopes( scopesObj instanceof String s ? s : null );
+
+            return Optional.of(
+                    new StaffAccessSnapshot( userId, role, active, scopes )
+            );
+        } catch (RuntimeException ex) {
+            log.warn("Failed to parse staff access cache entry for user {}, treating as miss", userId, ex);
+            return Optional.empty();
+        }
     }
 
     public void save(StaffAccessSnapshot snapshot) {

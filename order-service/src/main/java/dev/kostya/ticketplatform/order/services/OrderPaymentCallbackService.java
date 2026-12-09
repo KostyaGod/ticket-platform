@@ -185,10 +185,13 @@ public class OrderPaymentCallbackService {
                 null
         );
 
-        BigDecimal totalRefunded = order.getRefundedAmount().add( newlyRefunded );
+        BigDecimal currentRefunded = order.getRefundedAmount() != null
+                ? order.getRefundedAmount()
+                : BigDecimal.ZERO;
+        BigDecimal totalRefunded = currentRefunded.add( newlyRefunded );
         order.setRefundedAmount( totalRefunded );
         order.setOrderStatus(
-                totalRefunded.compareTo( order.getTotalAmount() ) == 0
+                totalRefunded.compareTo( order.getTotalAmount() ) >= 0
                         ? OrderStatus.REFUNDED
                         : OrderStatus.PARTIALLY_REFUNDED
         );

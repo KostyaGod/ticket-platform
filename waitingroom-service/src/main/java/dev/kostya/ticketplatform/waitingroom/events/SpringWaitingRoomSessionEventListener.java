@@ -27,7 +27,7 @@ public class SpringWaitingRoomSessionEventListener implements WaitingRoomSession
     @Async(AsyncConfig.DOMAIN_EVENT_EXECUTOR)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onSessionUpdated(EventSessionUpdatedEvent event) {
-        WaitingRoomSessionInfo updatedIfo = new WaitingRoomSessionInfo(
+        WaitingRoomSessionInfo updatedInfo = new WaitingRoomSessionInfo(
                 event.eventSessionId(),
                 event.organizationId(),
                 event.venueId(),
@@ -37,16 +37,16 @@ public class SpringWaitingRoomSessionEventListener implements WaitingRoomSession
                 event.occurredAt()
         );
 
-        boolean fresh = sessionMetadataService.applySessionUpdate(updatedIfo);
+        boolean fresh = sessionMetadataService.applySessionUpdate(updatedInfo);
         if (!fresh) {
             log.debug("Ignoring stale EventSessionUpdatedEvent {} for session {}",
                     event.eventId(), event.eventSessionId());
             return;
         }
 
-        if (!updatedIfo.isSalesOpen(Instant.now())) {
+        if (!updatedInfo.isSalesOpen(Instant.now())) {
             waitingRoomRepository.closeSession(event.eventSessionId());
-            log.info("Closed waiting room for session {} after EventSessionUpdatedEvent {} (scheduled={})",
+            log.info("Closed waiting room for session {} after EventSessionUpdatedEvent {} (deleted={})",
                     event.eventSessionId(), event.eventId(), event.deleted());
         }
     }

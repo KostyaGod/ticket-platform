@@ -47,6 +47,15 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
             @Param("userId") Long userId
     );
 
+    @Query("""
+        SELECT oi.order.id FROM OrderItem oi
+        WHERE oi.id = :itemId AND oi.order.userId = :userId
+        """)
+    Optional<Long> findOrderIdByIdAndUserId(
+            @Param("itemId") Long itemId,
+            @Param("userId") Long userId
+    );
+
     Optional<OrderItem> findByTicketCode(UUID ticketCode);
 
     List<OrderItem> findAllByTicketCodeIn(Collection<UUID> ticketCodes);

@@ -103,7 +103,7 @@ public class SessionController {
             @ApiResponse(responseCode = "404", description = "Сессия не найдена",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('USER_MANAGE')")
     @DeleteMapping("/{userId}/{sessionId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteSession(
@@ -127,7 +127,7 @@ public class SessionController {
             @ApiResponse(responseCode = "403", description = "Недостаточно прав (требуется ADMIN или SERVER)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVER')")
+    @PreAuthorize("hasAuthority('USER_MANAGE')")
     @DeleteMapping("/{userId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteAllSession(

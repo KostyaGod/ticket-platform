@@ -42,16 +42,30 @@ class AuthEventListenerTest {
 
     @Test
     void onUserAccessAttributesChanged_whenBlocked_deletesAllSessions() {
-        listener.onUserAccessAttributesChanged(new UserDomainEvent.AccessAttributesChanged(10L, UserStatus.BLOCKED));
+        listener.onUserAccessAttributesChanged(new UserDomainEvent.AccessAttributesChanged(10L, UserStatus.BLOCKED, false));
 
         verify(sessionService).deleteAllSessions(10L);
     }
 
     @Test
-    void onUserAccessAttributesChanged_whenActive_doesNotDeleteSessions() {
-        listener.onUserAccessAttributesChanged(new UserDomainEvent.AccessAttributesChanged(10L, UserStatus.ACTIVE));
+    void onUserAccessAttributesChanged_whenRoleChanged_deletesAllSessions() {
+        listener.onUserAccessAttributesChanged(new UserDomainEvent.AccessAttributesChanged(10L, UserStatus.ACTIVE, true));
+
+        verify(sessionService).deleteAllSessions(10L);
+    }
+
+    @Test
+    void onUserAccessAttributesChanged_whenActiveAndRoleUnchanged_doesNotDeleteSessions() {
+        listener.onUserAccessAttributesChanged(new UserDomainEvent.AccessAttributesChanged(10L, UserStatus.ACTIVE, false));
 
         verifyNoInteractions(sessionService);
+    }
+
+    @Test
+    void onPasswordChanged_deletesAllSessions() {
+        listener.onPasswordChanged(new UserDomainEvent.PasswordChanged(10L));
+
+        verify(sessionService).deleteAllSessions(10L);
     }
 
     @Test

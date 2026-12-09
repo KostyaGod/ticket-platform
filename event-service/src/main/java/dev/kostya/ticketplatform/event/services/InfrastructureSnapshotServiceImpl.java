@@ -19,6 +19,7 @@ import dev.kostya.ticketplatform.event.integration.dto.VenueSnapshotDto;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -30,6 +31,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -76,6 +78,10 @@ public class InfrastructureSnapshotServiceImpl implements InfrastructureSnapshot
 
         boolean nameChanged = venue != null
                 && !Objects.equals( venue.getName(), event.name() );
+        boolean cityChanged = venue != null
+                && !Objects.equals( venue.getCityId(), event.cityId() );
+        boolean orgChanged = venue != null
+                && !Objects.equals( venue.getOrganizationId(), event.organizationId() );
         CitySnapshot cityRef = entityManager
                 .getReference( CitySnapshot.class, event.cityId() );
 
@@ -84,11 +90,20 @@ public class InfrastructureSnapshotServiceImpl implements InfrastructureSnapshot
         } else {
             venue.setName( event.name() );
             venue.setCity( cityRef );
+            venue.setOrganizationId( event.organizationId() );
         }
         venue.setSyncedAt( event.occurredAt() );
         venueRepository.save( venue );
 
-        if (nameChanged) {
+        if (cityChanged || orgChanged) {
+            eventSessionRepository.updateCityAndOrganizationByVenueId(
+                    event.venueId(),
+                    event.cityId(),
+                    event.organizationId()
+            );
+        }
+
+        if (nameChanged || orgChanged) {
             eventSessionRepository.findAllActiveByVenueIdWithDetails( event.venueId() )
                     .forEach(this::publishSessionEvent);
         }
@@ -106,6 +121,9 @@ public class InfrastructureSnapshotServiceImpl implements InfrastructureSnapshot
 
         boolean nameChanged = hall != null
                 && !Objects.equals( hall.getName(), event.name() );
+        boolean venueChanged = hall != null
+                && hall.getVenue() != null
+                && !Objects.equals( hall.getVenue().getId(), event.venueId() );
         VenueSnapshot venueRef = entityManager
                 .getReference( VenueSnapshot.class, event.venueId() );
 
@@ -116,9 +134,22 @@ public class InfrastructureSnapshotServiceImpl implements InfrastructureSnapshot
             hall.setVenue( venueRef );
         }
         hall.setSyncedAt( event.occurredAt() );
-        hallRepository.save( hall) ;
+        hallRepository.save( hall );
 
-        if (nameChanged) {
+        if (venueChanged) {
+            venueRepository.findById( event.venueId() )
+                    .filter(targetVenue -> targetVenue.getCityId() != null)
+                    .ifPresent(targetVenue ->
+                            eventSessionRepository.updateLocationByHallId(
+                                    event.hallId(),
+                                    targetVenue.getId(),
+                                    targetVenue.getCityId(),
+                                    targetVenue.getOrganizationId()
+                            )
+                    );
+        }
+
+        if (nameChanged || venueChanged) {
             eventSessionRepository.findAllActiveByHallIdWithDetails( event.hallId() )
                     .forEach(this::publishSessionEvent);
         }
@@ -165,7 +196,20 @@ public class InfrastructureSnapshotServiceImpl implements InfrastructureSnapshot
                         .findAllByHallIdAndDeletionOperationIdWithDetails(event.entityId(), opId);
 
                 for (EventSession session : sessions) {
-                    if (session.getEvent().isDeleted()) {
+                    if (session.getEvent().isDeleted()
+                            || session.getVenue().isDeleted()
+                            || session.getCity().isDeleted()) {
+                        continue;
+                    }
+                    if (session.getEventStatus() != EventSessionStatus.CANCELLED
+                            && eventSessionRepository.existsOverlappingSessionExcludingId(
+                                    session.getHall().getId(),
+                                    session.getId(),
+                                    session.getStartAt(),
+                                    session.getEndAt()
+                            )) {
+                        log.warn("Skipping restore of session {} for hall {}: hall already has an overlapping session",
+                                session.getId(), event.entityId());
                         continue;
                     }
                     session.restore();

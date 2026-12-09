@@ -17,7 +17,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class RedisWaitingRoomRepository implements WaitingRoomRepository {
     private static final String ACTIVE_SESSIONS_KEY = "wr:active-sessions";
+    @SuppressWarnings("rawtypes")
     private static final DefaultRedisScript<List> joinOrAdmitScript = new DefaultRedisScript<>();
+    @SuppressWarnings("rawtypes")
     private static final DefaultRedisScript<List> promoteBatchScript = new DefaultRedisScript<>();
 
     static {

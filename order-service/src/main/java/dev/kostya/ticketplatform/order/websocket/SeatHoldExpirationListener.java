@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 @Component
 @RequiredArgsConstructor
 public class SeatHoldExpirationListener implements MessageListener {
-    private static final Pattern HOLD_TICKET_KEY_PATTEN = Pattern.compile(
+    private static final Pattern HOLD_TICKET_KEY_PATTERN = Pattern.compile(
             "^hold:\\{session:(\\d+)\\}:ticket:(\\d+)$"
     );
 
@@ -28,7 +28,7 @@ public class SeatHoldExpirationListener implements MessageListener {
     public void onMessage(Message message, byte[] pattern) {
         try {
             String expiredKey = new String(message.getBody(), StandardCharsets.UTF_8);
-            Matcher matcher = HOLD_TICKET_KEY_PATTEN.matcher(expiredKey);
+            Matcher matcher = HOLD_TICKET_KEY_PATTERN.matcher(expiredKey);
             if (!matcher.matches()) {
                 return;
             }

@@ -17,6 +17,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -71,14 +74,25 @@ public class SessionServiceImplTest {
 
     @Test
     void rotateJTI_shouldReplaceSessionJTI() {
-        UUID result = sessionService.rotateJTI(sessionId);
+        when(properties.getRefreshExpiration()).thenReturn(60_000L);
+        when(repository.rotateJti(eq(sessionId), eq(jti), any(UUID.class), anyLong(), eq(60_000L)))
+                .thenReturn(true);
 
-        assertNotNull(result);
+        Optional<UUID> result = sessionService.rotateJTI(sessionId, jti);
 
-        verify(repository).updateJti(
-                sessionId,
-                result
-        );
+        assertTrue(result.isPresent());
+        verify(repository).rotateJti(eq(sessionId), eq(jti), eq(result.get()), anyLong(), eq(60_000L));
+    }
+
+    @Test
+    void rotateJTI_shouldReturnEmpty_whenRotationFails() {
+        when(properties.getRefreshExpiration()).thenReturn(60_000L);
+        when(repository.rotateJti(eq(sessionId), eq(jti), any(UUID.class), anyLong(), eq(60_000L)))
+                .thenReturn(false);
+
+        Optional<UUID> result = sessionService.rotateJTI(sessionId, jti);
+
+        assertTrue(result.isEmpty());
     }
 
     @Test

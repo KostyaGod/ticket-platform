@@ -81,7 +81,10 @@ public class WaitingRoomServiceImpl implements WaitingRoomService {
 
         return switch (state.status()) {
             case ADMITTED -> {
-                Instant admittedUntil = Instant.ofEpochMilli(state.expiresAtMs());
+                long expiresAtMs = state.expiresAtMs() != null
+                        ? state.expiresAtMs()
+                        : now.plusSeconds(properties.getAdmissionTtlSeconds()).toEpochMilli();
+                Instant admittedUntil = Instant.ofEpochMilli(expiresAtMs);
                 String token = queueTokenService.generateToken(
                         principal.getId(),
                         sessionId,
@@ -89,11 +92,14 @@ public class WaitingRoomServiceImpl implements WaitingRoomService {
                 );
                 yield WaitingRoomStatusResponse.admitted(admittedUntil, token);
             }
-            case QUEUED -> WaitingRoomStatusResponse.queued(
-                    state.position(),
-                    state.queueSize(),
-                    state.position()
-            );
+            case QUEUED -> {
+                long position = state.position() != null ? state.position() : 0L;
+                yield WaitingRoomStatusResponse.queued(
+                        state.position(),
+                        state.queueSize(),
+                        estimateWaitSeconds(position, queueType)
+                );
+            }
             case NOT_IN_ROOM -> WaitingRoomStatusResponse.notInRoom();
             case SALES_CLOSED -> WaitingRoomStatusResponse.salesClosed();
         };

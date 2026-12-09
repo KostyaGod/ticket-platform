@@ -6,7 +6,6 @@ import dev.kostya.ticketplatform.auth.entity.Organization;
 import dev.kostya.ticketplatform.auth.entity.Scope;
 import dev.kostya.ticketplatform.auth.entity.User;
 import dev.kostya.ticketplatform.auth.events.ScopeDomainEvent;
-import dev.kostya.ticketplatform.auth.events.UserDomainEvent;
 import dev.kostya.ticketplatform.auth.integration.VenueOwnershipProvider;
 import dev.kostya.ticketplatform.auth.repositories.OrganizationRepository;
 import dev.kostya.ticketplatform.auth.repositories.ScopeRepository;
@@ -36,7 +35,7 @@ public class ScopeServiceImpl implements ScopeService {
     @Override
     @Transactional(readOnly = true)
     public List<ScopeResponse> getUserScopes(Long userId) {
-        if (!userRepository.existsById(userId)) {
+        if (!userRepository.existsByIdAndDeletedAtIsNull(userId)) {
             throw new EntityNotFoundException("User", userId);
         }
         return scopeRepository.findAllActiveByUserId(userId).stream()

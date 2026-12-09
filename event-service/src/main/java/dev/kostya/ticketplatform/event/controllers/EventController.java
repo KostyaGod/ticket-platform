@@ -164,7 +164,7 @@ public class EventController {
             @ApiResponse(responseCode = "403", description = "Недостаточно прав",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAuthority('EVENT_WRITE')")
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping()
     @ResponseStatus(HttpStatus.CREATED)
     public EventDetailsResponse createEvent(
@@ -187,7 +187,7 @@ public class EventController {
             @ApiResponse(responseCode = "404", description = "Мероприятие не найдено",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAuthority('EVENT_WRITE')")
+    @PreAuthorize("hasRole('ADMIN')")
     @PatchMapping("/{id}")
     @ResponseStatus(HttpStatus.OK)
     public EventDetailsResponse updateEvent(
@@ -209,7 +209,7 @@ public class EventController {
             @ApiResponse(responseCode = "404", description = "Мероприятие не найдено",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAuthority('EVENT_WRITE')")
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteEvent(
@@ -237,7 +237,7 @@ public class EventController {
             @ApiResponse(responseCode = "404", description = "Мероприятие не найдено",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PreAuthorize("hasAuthority('EVENT_WRITE')")
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/{id}/restore")
     @ResponseStatus(HttpStatus.OK)
     public EventDetailsResponse restoreEvent(

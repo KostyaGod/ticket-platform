@@ -7,7 +7,6 @@ import dev.kostya.ticketplatform.auth.dto.request.UpdateUserRequest;
 import dev.kostya.ticketplatform.auth.dto.response.UserResponse;
 import dev.kostya.ticketplatform.auth.entity.User;
 import dev.kostya.ticketplatform.common.mapper.CentralMapperConfig;
-import dev.kostya.ticketplatform.common.security.UserPrincipal;
 import org.mapstruct.*;
 
 @Mapper(config = CentralMapperConfig.class)

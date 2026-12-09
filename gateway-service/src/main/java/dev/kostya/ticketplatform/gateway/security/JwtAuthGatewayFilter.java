@@ -142,9 +142,9 @@ public class JwtAuthGatewayFilter implements GlobalFilter, Ordered {
     private Mono<Void> handleUnauthenticated(
             ServerWebExchange exchange,
             GatewayFilterChain chain,
-            boolean publicRote
+            boolean publicRoute
     ) {
-        if (publicRote) {
+        if (publicRoute) {
             return chain.filter(exchange);
         }
         return errorWriter.writeError(exchange, HttpStatus.UNAUTHORIZED, "Authentication required");
@@ -167,9 +167,15 @@ public class JwtAuthGatewayFilter implements GlobalFilter, Ordered {
                     .build()
                     .parseSignedClaims(token)
                     .getPayload();
-            Long userId = Long.valueOf(claims.getSubject());
-            Role role = Role.valueOf(claims.get("role", String.class));
-            UUID sessionId = UUID.fromString(claims.get("session", String.class));
+            String subject = claims.getSubject();
+            String roleClaim = claims.get("role", String.class);
+            String sessionClaim = claims.get("session", String.class);
+            if (subject == null || roleClaim == null || sessionClaim == null) {
+                return Optional.empty();
+            }
+            Long userId = Long.valueOf(subject);
+            Role role = Role.valueOf(roleClaim);
+            UUID sessionId = UUID.fromString(sessionClaim);
             return Optional.of(new ParsedToken(userId, role, sessionId));
         } catch (JwtException | IllegalArgumentException ex) {
             return Optional.empty();

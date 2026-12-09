@@ -5,8 +5,6 @@ import dev.kostya.ticketplatform.common.security.StaffAccessSnapshot;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Collection;
 import java.util.Set;
@@ -50,49 +48,6 @@ public class StaffAccessService {
         } catch (Exception ex) {
             log.warn("Failed to invalidate staff access cache: {}",
                     ex.getMessage(), ex);
-        }
-    }
-
-    /**
-     * @deprecated
-     */
-     @Deprecated
-    public void invalidateAfterCommit(Long userId) {
-        runAfterCommit(() -> accessCache.evict( userId ));
-    }
-
-    /**
-     * @deprecated
-     */
-    @Deprecated
-    public void invalidateAllAfterCommit(Collection<Long> userIds) {
-        if (userIds == null || userIds.isEmpty()) {
-            return;
-        }
-        Set<Long> copy = Set.copyOf(userIds);
-        runAfterCommit(() -> accessCache.evictAll( copy ));
-    }
-
-    /**
-     * @deprecated
-     * Откладывает очистку Redis до момента, пока изменения точно не зафиксированы в PostgreSQL
-     */
-    @Deprecated
-    private void runAfterCommit(Runnable action) {
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    try {
-                        action.run();
-                    } catch (Exception ex) {
-                        log.warn("Failed to invalidate staff access cache: {}",
-                                ex.getMessage(), ex);
-                    }
-                }
-            });
-        } else {
-            action.run();
         }
     }
 }

@@ -30,8 +30,7 @@ CREATE TABLE venues
     deleted_at            TIMESTAMPTZ,
     deletion_operation_id UUID,
     CONSTRAINT pk_venues PRIMARY KEY (id),
-    CONSTRAINT fk_venues_city FOREIGN KEY (city_id) REFERENCES cities (id),
-    CONSTRAINT uq_venues_city_name UNIQUE (city_id, name)
+    CONSTRAINT fk_venues_city FOREIGN KEY (city_id) REFERENCES cities (id)
 );
 
 CREATE TABLE halls
@@ -45,8 +44,7 @@ CREATE TABLE halls
     deleted_at            TIMESTAMPTZ,
     deletion_operation_id UUID,
     CONSTRAINT pk_halls PRIMARY KEY (id),
-    CONSTRAINT fk_halls_venue FOREIGN KEY (venue_id) REFERENCES venues (id),
-    CONSTRAINT uq_halls_venue_name UNIQUE (venue_id, name)
+    CONSTRAINT fk_halls_venue FOREIGN KEY (venue_id) REFERENCES venues (id)
 );
 
 CREATE TABLE seats
@@ -63,9 +61,12 @@ CREATE TABLE seats
     deletion_operation_id UUID,
     CONSTRAINT pk_seats PRIMARY KEY (id),
     CONSTRAINT fk_seats_hall FOREIGN KEY (hall_id) REFERENCES halls (id),
-    CONSTRAINT uq_seats_hall_row_number UNIQUE (hall_id, row_number, seat_number),
     CONSTRAINT chk_seats_seat_type CHECK (seat_type IN ('STANDARD', 'COMFORT', 'VIP', 'ACCESSIBLE'))
 );
+
+CREATE UNIQUE INDEX uq_venues_city_name_active ON venues (city_id, name) WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX uq_halls_venue_name_active ON halls (venue_id, name) WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX uq_seats_hall_row_number_active ON seats (hall_id, row_number, seat_number) WHERE deleted_at IS NULL;
 
 CREATE INDEX idx_venues_city_id ON venues (city_id);
 CREATE INDEX idx_venues_organization_id ON venues (organization_id);

@@ -5,6 +5,7 @@ import dev.kostya.ticketplatform.auth.security.Session;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatchers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -14,7 +15,9 @@ import org.springframework.data.redis.core.SetOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 
+import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
@@ -53,6 +56,8 @@ public class RedisSessionRepositoryTest {
     void save_success() {
         when(redisTemplate.opsForHash()).thenReturn(hashOperations);
         when(redisTemplate.opsForSet()).thenReturn(setOperations);
+        when(redisTemplate.getExpire(USER_KEY_PREFIX + session.getUserId(), TimeUnit.MILLISECONDS))
+                .thenReturn(-1L);
 
         repository.save(session);
 
@@ -78,48 +83,66 @@ public class RedisSessionRepositoryTest {
                 USER_KEY_PREFIX + session.getUserId(),
                 session.getSessionId().toString()
         );
+
+        verify(redisTemplate).expire(
+                eq(USER_KEY_PREFIX + session.getUserId()),
+                argThat(duration -> duration.toMillis() >= Duration.ofMinutes(4).toMillis())
+        );
     }
 
     @Test
-    @SuppressWarnings("unchecked")
-    void updateJti_success() {
+    void rotateJti_success() {
         UUID newJti = UUID.randomUUID();
+        long newExpiresAt = System.currentTimeMillis() + 60_000L;
 
         when(redisTemplate.execute(
-                any(RedisScript.class),
+                ArgumentMatchers.<RedisScript<Long>>any(),
                 eq(List.of(SESSION_KEY_PREFIX + session.getSessionId())),
-                eq("jti"),
-                eq(newJti.toString())
+                eq(session.getJti().toString()),
+                eq(newJti.toString()),
+                eq(String.valueOf(newExpiresAt)),
+                eq("60000"),
+                eq(USER_KEY_PREFIX),
+                eq(String.valueOf(Duration.ofMinutes(4).toMillis()))
         )).thenReturn(1L);
 
-        repository.updateJti(session.getSessionId(), newJti);
-
-        verify(redisTemplate).execute(
-                any(RedisScript.class),
-                eq(List.of(SESSION_KEY_PREFIX + session.getSessionId())),
-                eq("jti"),
-                eq(newJti.toString())
+        boolean rotated = repository.rotateJti(
+                session.getSessionId(),
+                session.getJti(),
+                newJti,
+                newExpiresAt,
+                60_000L
         );
 
+        assertTrue(rotated);
         verifyNoMoreInteractions(redisTemplate);
     }
 
     @Test
-    @SuppressWarnings("unchecked")
-    void updateJti_shouldThrowException_whenSessionMissing() {
+    void rotateJti_shouldReturnFalse_whenSessionMissingOrJtiMismatch() {
         UUID newJti = UUID.randomUUID();
+        long newExpiresAt = System.currentTimeMillis() + 60_000L;
 
         when(redisTemplate.execute(
-                any(RedisScript.class),
+                ArgumentMatchers.<RedisScript<Long>>any(),
                 eq(List.of(SESSION_KEY_PREFIX + session.getSessionId())),
-                eq("jti"),
-                eq(newJti.toString())
+                eq(session.getJti().toString()),
+                eq(newJti.toString()),
+                eq(String.valueOf(newExpiresAt)),
+                eq("60000"),
+                eq(USER_KEY_PREFIX),
+                eq(String.valueOf(Duration.ofMinutes(4).toMillis()))
         )).thenReturn(0L);
 
-        assertThrows(
-                SessionNotFoundException.class,
-                () -> repository.updateJti(session.getSessionId(), newJti)
+        boolean rotated = repository.rotateJti(
+                session.getSessionId(),
+                session.getJti(),
+                newJti,
+                newExpiresAt,
+                60_000L
         );
+
+        assertFalse(rotated);
     }
 
     @Test

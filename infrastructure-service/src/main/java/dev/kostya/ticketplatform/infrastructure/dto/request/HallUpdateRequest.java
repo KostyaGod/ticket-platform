@@ -3,7 +3,6 @@ package dev.kostya.ticketplatform.infrastructure.dto.request;
 import dev.kostya.ticketplatform.common.enums.EntityStatus;
 import dev.kostya.ticketplatform.infrastructure.dto.base.SeatKey;
 import dev.kostya.ticketplatform.infrastructure.enums.SeatType;
-import jakarta.validation.constraints.Positive;
 
 import java.util.Map;
 

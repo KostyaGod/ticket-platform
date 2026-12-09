@@ -1,13 +1,12 @@
 package dev.kostya.ticketplatform.common.exception;
 
 import dev.kostya.ticketplatform.common.dto.response.ErrorResponse;
-import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.security.authorization.AuthorizationDeniedException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -76,7 +75,7 @@ public class GlobalExceptionHandler {
                 .stream()
                 .collect(Collectors.toMap(
                         FieldError::getField,
-                        FieldError::getDefaultMessage,
+                        err -> err.getDefaultMessage() != null ? err.getDefaultMessage() : "Invalid value",
                         (existing, replacement) -> existing
                 ));
 
@@ -123,7 +122,7 @@ public class GlobalExceptionHandler {
                 .stream()
                 .collect(Collectors.toMap(
                         v -> v.getPropertyPath().toString(),
-                        ConstraintViolation::getMessage,
+                        v -> v.getMessage() != null ? v.getMessage() : "Invalid value",
                         (existing, replacement) -> existing
                 ));
 
@@ -135,8 +134,8 @@ public class GlobalExceptionHandler {
     }
 
     @ResponseStatus(HttpStatus.FORBIDDEN)
-    @ExceptionHandler(AuthorizationDeniedException.class)
-    public ErrorResponse handleForbidden(AuthorizationDeniedException ex) {
+    @ExceptionHandler(AccessDeniedException.class)
+    public ErrorResponse handleForbidden(AccessDeniedException ex) {
         return buildResponse(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 

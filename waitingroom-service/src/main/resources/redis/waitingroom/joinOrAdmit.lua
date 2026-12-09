@@ -25,7 +25,10 @@ if existingExp then
     return {1, tonumber(existingExp), 0, 0}
 end
 
--- 3. Если есть свободный слот и обе очереди пусты — пускаем сразу
+-- 3. Удаляем пользователя из альтернативной очереди на случай смены роли
+redis.call('ZREM', otherQueueKey, userId)
+
+-- 4. Если есть свободный слот и обе очереди пусты — пускаем сразу
 local activeCount = redis.call('ZCARD', activeKey)
 local targetQueueSize = redis.call('ZCARD', targetQueueKey)
 local otherQueueSize = redis.call('ZCARD', otherQueueKey)
@@ -35,7 +38,7 @@ if activeCount < maxActive and targetQueueSize == 0 and otherQueueSize == 0 then
     return {1, expiresAt, 0, 0}
 end
 
--- 4. Иначе ставим в очередь (NX не перезаписывает время входа при повторном join)
+-- 5. Иначе ставим в очередь (NX не перезаписывает время входа при повторном join)
 local added = redis.call('ZADD', targetQueueKey, 'NX', now, userId)
 local rank = redis.call('ZRANK', targetQueueKey, userId)
 local newSize = targetQueueSize + added
