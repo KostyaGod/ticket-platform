@@ -1,11 +1,9 @@
 package dev.kostya.ticketplatform.event.dto.request;
 
-import dev.kostya.ticketplatform.common.dto.base.Range;
-
-import java.time.Instant;
-import java.time.LocalTime;
+import dev.kostya.ticketplatform.common.dto.base.InstantRange;
+import dev.kostya.ticketplatform.common.dto.base.LocalTimeRange;
 
 public record SessionCalendarFilter(
-        Range<Instant> date,
-        Range<LocalTime> time
+        InstantRange date,
+        LocalTimeRange time
 ) { }

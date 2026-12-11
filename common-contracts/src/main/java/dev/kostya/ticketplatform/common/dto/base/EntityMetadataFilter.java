@@ -7,7 +7,7 @@ import java.time.Instant;
 
 public record EntityMetadataFilter(
         EntityStatus status,
-        Range<Instant> createdAtRange,
+        InstantRange createdAtRange,
         DeletedViewFilter deletedFilter,
-        Range<Instant> deletedAtRange
+        InstantRange deletedAtRange
 ) { }

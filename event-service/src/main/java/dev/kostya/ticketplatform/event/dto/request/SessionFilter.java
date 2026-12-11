@@ -1,7 +1,7 @@
 package dev.kostya.ticketplatform.event.dto.request;
 
 import dev.kostya.ticketplatform.common.dto.base.EntityMetadataFilter;
-import dev.kostya.ticketplatform.common.dto.base.Range;
+import dev.kostya.ticketplatform.common.dto.base.InstantRange;
 import java.time.Instant;
 
 import dev.kostya.ticketplatform.common.enums.EventSessionStatus;
@@ -13,7 +13,7 @@ public record SessionFilter(
         Long venueId,
         Long organizationId,
         EventSessionStatus eventStatus,
-        Range<Instant> salesTimeFilter, // ??
-        Range<Instant> sessionTimeFilter, // ??
+        InstantRange salesTimeFilter, // ??
+        InstantRange sessionTimeFilter, // ??
         EntityMetadataFilter metadataFilter
 ) { }

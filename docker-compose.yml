@@ -1,6 +1,6 @@
 x-java-service: &java-service
   restart: unless-stopped
-  mem_limit: 320m
+  mem_limit: 448m
 
 services:
   postgres:
@@ -8,7 +8,7 @@ services:
     container_name: ticket-postgres
     restart: always
     ports:
-      - "5432:5432"
+      - "5433:5432"
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -65,7 +65,7 @@ services:
     ports:
       - "8082:8082"
     environment:
-      JAVA_OPTS: "-Xms64m -Xmx192m -XX:MaxMetaspaceSize=128m"
+      JAVA_OPTS: "-Xms64m -Xmx192m -XX:MaxMetaspaceSize=192m"
       DB_HOST: postgres
       DB_NAME: infrastructure_db
       RABBITMQ_HOST: rabbitmq
@@ -84,7 +84,7 @@ services:
     ports:
       - "8085:8085"
     environment:
-      JAVA_OPTS: "-Xms64m -Xmx192m -XX:MaxMetaspaceSize=128m"
+      JAVA_OPTS: "-Xms64m -Xmx192m -XX:MaxMetaspaceSize=192m"
       DB_HOST: postgres
       DB_NAME: payment_db
       RABBITMQ_HOST: rabbitmq
@@ -103,7 +103,7 @@ services:
     ports:
       - "8081:8081"
     environment:
-      JAVA_OPTS: "-Xms64m -Xmx192m -XX:MaxMetaspaceSize=128m"
+      JAVA_OPTS: "-Xms64m -Xmx192m -XX:MaxMetaspaceSize=192m"
       DB_HOST: postgres
       DB_NAME: auth_db
       REDIS_HOST: redis
@@ -128,7 +128,7 @@ services:
     ports:
       - "8083:8083"
     environment:
-      JAVA_OPTS: "-Xms64m -Xmx192m -XX:MaxMetaspaceSize=128m"
+      JAVA_OPTS: "-Xms64m -Xmx192m -XX:MaxMetaspaceSize=192m"
       DB_HOST: postgres
       DB_NAME: event_db
       RABBITMQ_HOST: rabbitmq
@@ -148,7 +148,7 @@ services:
     ports:
       - "8084:8084"
     environment:
-      JAVA_OPTS: "-Xms64m -Xmx192m -XX:MaxMetaspaceSize=128m"
+      JAVA_OPTS: "-Xms64m -Xmx192m -XX:MaxMetaspaceSize=192m"
       DB_HOST: postgres
       DB_NAME: order_db
       REDIS_HOST: redis
@@ -174,7 +174,7 @@ services:
     ports:
       - "8086:8086"
     environment:
-      JAVA_OPTS: "-Xms64m -Xmx192m -XX:MaxMetaspaceSize=128m"
+      JAVA_OPTS: "-Xms64m -Xmx192m -XX:MaxMetaspaceSize=192m"
       REDIS_HOST: redis
       RABBITMQ_HOST: rabbitmq
       ORDER_SERVICE_URL: http://order-service:8084
@@ -195,7 +195,7 @@ services:
     ports:
       - "8080:8080"
     environment:
-      JAVA_OPTS: "-Xms64m -Xmx192m -XX:MaxMetaspaceSize=128m"
+      JAVA_OPTS: "-Xms64m -Xmx192m -XX:MaxMetaspaceSize=192m"
       REDIS_HOST: redis
       AUTH_SERVICE_URI: http://auth-service:8081
       INFRASTRUCTURE_SERVICE_URI: http://infrastructure-service:8082

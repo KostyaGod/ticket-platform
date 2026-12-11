@@ -1,6 +1,6 @@
 package dev.kostya.ticketplatform.event.controllers;
 
-import dev.kostya.ticketplatform.common.dto.base.Range;
+import dev.kostya.ticketplatform.common.dto.base.InstantRange;
 import dev.kostya.ticketplatform.common.dto.response.ErrorResponse;
 import dev.kostya.ticketplatform.event.dto.request.SessionCalendarFilter;
 import dev.kostya.ticketplatform.event.dto.request.SessionCreateRequest;
@@ -51,7 +51,7 @@ public class EventSessionController {
     @GetMapping("/{eventId}")
     @ResponseStatus(HttpStatus.OK)
     public PageModel<SessionShortResponse> getSessions(
-            @ModelAttribute Range<Instant> dateFilter,
+            @ModelAttribute InstantRange dateFilter,
             @Parameter(description = "ID мероприятия", required = true)
             @PathVariable Long eventId,
             @PageableDefault(
@@ -60,7 +60,7 @@ public class EventSessionController {
                     direction = Sort.Direction.ASC
             ) Pageable pageable
     ) {
-        return sessionService.getShortSessions( dateFilter, eventId, pageable );
+        return sessionService.getShortSessions( dateFilter != null ? dateFilter.toRange() : null, eventId, pageable );
     }
 
     @Operation(
@@ -139,8 +139,8 @@ public class EventSessionController {
 
         return sessionService.getSessionDates(
                 eventId,
-                calendarFilter != null ? calendarFilter.date() : null,
-                calendarFilter != null ? calendarFilter.time() : null,
+                calendarFilter != null && calendarFilter.date() != null ? calendarFilter.date().toRange() : null,
+                calendarFilter != null && calendarFilter.time() != null ? calendarFilter.time().toRange() : null,
                 timezone
         );
     }

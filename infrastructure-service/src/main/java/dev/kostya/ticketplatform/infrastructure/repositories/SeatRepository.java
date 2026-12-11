@@ -32,7 +32,11 @@ public interface SeatRepository
             @Param("hallId")Long hallId
     );
 
-    boolean existsByHallIdAndDeletedAtIsNull(Long hallId);
+    @Query("""
+        SELECT COUNT(s) > 0 FROM Seat s
+        WHERE s.hall.id = :hallId AND s.deletedAt IS NULL
+        """)
+    boolean existsByHallIdAndDeletedAtIsNull(@Param("hallId") Long hallId);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""

@@ -42,7 +42,11 @@ public interface VenueRepository
             Pageable pageable
     );
 
-    boolean existsByCityIdAndDeletedAtIsNull(Long cityId);
+    @Query("""
+        SELECT COUNT(v) > 0 FROM Venue v
+        WHERE v.city.id = :cityId AND v.deletedAt IS NULL
+        """)
+    boolean existsByCityIdAndDeletedAtIsNull(@Param("cityId") Long cityId);
 
     @Query("""
     SELECT v.id FROM Venue v

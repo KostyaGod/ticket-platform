@@ -47,15 +47,41 @@ public interface ScopeRepository extends JpaRepository<Scope, Long> {
 
     Optional<Scope> findByIdAndDeletedAtIsNull(Long id);
 
+    @Query("""
+        SELECT COUNT(s) > 0 FROM Scope s
+        WHERE s.user.id = :userId
+          AND s.organization.id = :organizationId
+          AND s.venueId IS NULL
+          AND s.scopedRole = :scopedRole
+          AND s.deletedAt IS NULL
+        """)
     boolean existsByUserIdAndOrganizationIdAndVenueIdIsNullAndScopedRoleAndDeletedAtIsNull(
-            Long userId, Long organizationId, ScopedRole scopedRole
+            @Param("userId") Long userId,
+            @Param("organizationId") Long organizationId,
+            @Param("scopedRole") ScopedRole scopedRole
     );
 
+    @Query("""
+        SELECT COUNT(s) > 0 FROM Scope s
+        WHERE s.user.id = :userId
+          AND s.organization.id = :organizationId
+          AND s.venueId = :venueId
+          AND s.scopedRole = :scopedRole
+          AND s.deletedAt IS NULL
+        """)
     boolean existsByUserIdAndOrganizationIdAndVenueIdAndScopedRoleAndDeletedAtIsNull(
-            Long userId, Long organizationId, Long venueId, ScopedRole scopedRole
+            @Param("userId") Long userId,
+            @Param("organizationId") Long organizationId,
+            @Param("venueId") Long venueId,
+            @Param("scopedRole") ScopedRole scopedRole
     );
 
-    boolean existsByOrganizationIdAndDeletedAtIsNull(Long organizationId);
+    @Query("""
+        SELECT COUNT(s) > 0 FROM Scope s
+        WHERE s.organization.id = :organizationId
+          AND s.deletedAt IS NULL
+        """)
+    boolean existsByOrganizationIdAndDeletedAtIsNull(@Param("organizationId") Long organizationId);
 
     /**
      * Находит ID всех сотрудников организации, чтобы сбросить им кэш в Redis при блокировке/удалении орг.

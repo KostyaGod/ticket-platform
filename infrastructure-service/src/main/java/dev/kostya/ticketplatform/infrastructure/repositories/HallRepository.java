@@ -39,7 +39,11 @@ public interface HallRepository
             Pageable pageable
     );
 
-    boolean existsByVenueIdAndDeletedAtIsNull(Long venueId);
+    @Query("""
+        SELECT COUNT(h) > 0 FROM Hall h
+        WHERE h.venue.id = :venueId AND h.deletedAt IS NULL
+        """)
+    boolean existsByVenueIdAndDeletedAtIsNull(@Param("venueId") Long venueId);
 
     @Query("""
     SELECT h.id FROM Hall h

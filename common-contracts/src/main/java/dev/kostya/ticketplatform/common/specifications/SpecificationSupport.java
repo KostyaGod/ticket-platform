@@ -1,6 +1,8 @@
 package dev.kostya.ticketplatform.common.specifications;
 
 import dev.kostya.ticketplatform.common.dto.base.EntityMetadataFilter;
+import dev.kostya.ticketplatform.common.dto.base.InstantRange;
+import dev.kostya.ticketplatform.common.dto.base.LocalDateRange;
 import dev.kostya.ticketplatform.common.dto.base.Range;
 import dev.kostya.ticketplatform.common.entity.SoftDeletableEntity;
 import dev.kostya.ticketplatform.common.enums.DeletedViewFilter;
@@ -172,6 +174,20 @@ public final class SpecificationSupport {
             return Specification.unrestricted();
         }
         return between(field, range.from(), range.to());
+    }
+
+    public static <T> Specification<T> between(
+            String field,
+            InstantRange range
+    ) {
+        return between(field, range != null ? range.toRange() : null);
+    }
+
+    public static <T> Specification<T> between(
+            String field,
+            LocalDateRange range
+    ) {
+        return between(field, range != null ? range.toRange() : null);
     }
 
     /**
